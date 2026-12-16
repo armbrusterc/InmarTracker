@@ -1,0 +1,6 @@
+services:
+  inmartracker:
+    environment:
+      INMAR_LAN_IP: ${INMAR_LAN_IP:?Set the station private IPv4 address}
+    ports:
+      - "${INMAR_LAN_IP}:8787:8787"

@@ -1,0 +1,18 @@
+{
+  "name": "inmartracker",
+  "version": "0.28.0-beta.1",
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node tools/check-licenses.mjs && node test.mjs",
+    "test:network": "node tests/rtl-tcp.mjs && node tests/band-return.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "satellite.js": "^6.0.2",
+    "ws": "^8.23.2"
+  },
+  "license": "GPL-3.0-only"
+}

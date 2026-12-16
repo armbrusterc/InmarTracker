@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict'
+import {aircraftRows,flightNumber,aircraftReg} from '../aircraft.mjs'
+import {monitor} from '../plan.mjs'
+import {traffic} from '../traffic.mjs'
+const air=traffic(),log=monitor(1545500000,{},air)
+const hex=s=>Buffer.from(s).toString('hex')
+const packet=(reg,body,aes='A12345')=>log.accept('MSG 1545075000 0 4831 '+hex(body)+' '+aes+' '+hex(reg),123)
+packet('..N000X','FLT NO: XY1234')
+packet('','Test')
+packet('G-TEST','Sample','1234AB')
+let rows=aircraftRows(air.snapshot().aircraft)
+assert.equal(rows.length,2)
+assert.equal(rows[1].messages.length,2)
+assert.equal(rows[1].reg,'N000X')
+assert.equal(rows[1].flight,'XY1234')
+assert.equal(flightNumber('CONTACT ABC123'), '')
+assert.equal(flightNumber('FLIGHT ABC123\nFLT XX234'),'')
+assert.equal(flightNumber('FLIGHT: ABC 456A'),'ABC456A')
+assert.equal(aircraftReg({body:'/TESTABC.AT1..N000XAA',fans:{}}),'N000X')
+packet('N000Y','Sample')
+assert.equal(aircraftRows(air.snapshot().aircraft).length,4)
+for(let i=0;i<155;i++)packet('N000X','Test')
+assert.equal(air.snapshot().aircraft.length,150)
+console.log('Aircraft identity, ambiguous addresses and explicit flight numbers passed')
+
+{
+ const session=traffic()
+ const add=(aes,reg,body)=>session.packet({kind:'ACARS',time:42,aes,reg,body})
+ add('000001','','first')
+ add('000001','N123AB','second')
+ const history=session.history
+ assert.equal(history.detail('reg-N123AB').messages.length,2)
+ for(let i=0;i<160;i++)add('000002','N456CD',String(i))
+ for(let i=0;i<400;i++)add('000001','N123AB',i%2?'':' \t\u200b\x7f')
+ assert.equal(history.list().length,2)
+ assert.equal(history.list()[0].count,150)
+ assert.deepEqual(history.detail('reg-N123AB').messages.map(p=>p.body),['second','first'])
+ assert.deepEqual(history.detail('reg-N456CD').messages.map(p=>p.body),Array.from({length:150},(_,i)=>String(159-i)))
+ add('000001','N789XY','conflicting registration')
+ assert.equal(history.detail('aes-000001').messages.length,1)
+ assert.equal(history.detail('reg-N123AB').messages.length,1)
+ session.packet({kind:'ACARS',reg:'N123AB',body:'',fans:{text:'decoded'}})
+ assert.equal(history.detail('reg-N123AB').messages[0].fans.text,'decoded')
+ console.log('Independent aircraft content histories, rollover and ambiguous addresses passed')
+}

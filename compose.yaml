@@ -1,0 +1,16 @@
+services:
+  inmartracker:
+    build:
+      context: .
+      args:
+        ENABLE_VOICE: "${ENABLE_VOICE:-false}"
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - station:/data
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  station:

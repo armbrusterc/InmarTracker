@@ -1,0 +1,24 @@
+InmarTracker
+Copyright (C) 2026 InmarTracker contributors
+
+Original InmarTracker software and documentation are licensed under the GNU
+General Public License, version 3 only (SPDX-License-Identifier: GPL-3.0-only).
+You may use, modify and redistribute them under the terms in LICENSE.
+There is NO WARRANTY, to the extent permitted by law.
+
+Third-party material retains its own notices and terms. See THIRD_PARTY.md
+and licenses/. The GPL version 3 text in LICENSE also accompanies applicable
+upstream material. The upstream grant of later versions for some survey
+inputs is preserved.
+
+Modification notice, 2026-12-16: InmarTracker transforms the six InmarScope
+satellite surveys into profiles.json, with compact frequency lists in Hz,
+rates, historical flags and source references. tools/import-profiles.py
+performs the conversion. tools/dsp/CMakeLists.txt selects the JAERO,
+libcorrect and mbelib components for a standalone decoder build based on
+InmarScope's build definitions. The station and dashboard are independent
+InmarTracker implementations. Upstream component credits follow in
+THIRD_PARTY.md.
+
+Dashboard recipients can obtain the matching client source from
+/ui-source.json on the same server and read the license at /licenses.
