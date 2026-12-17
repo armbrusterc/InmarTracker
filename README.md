@@ -4,7 +4,7 @@
 
 InmarTracker is a receive-only L-band monitoring console for Classic Inmarsat AERO and Inmarsat-C (STD-C). A station computer runs the radio and decoders. A browser shows the spectrum, waterfall, channel assignments, decoded messages, aircraft history, STD-C network traffic and SafetyNET broadcasts. Multiple viewers can share the same receiver, trackers and saved layouts.
 
-**[Start here](docs/Quick-Start.md)** · [Receiver choices](docs/Hardware-Requirements.md) · [Troubleshooting](docs/Troubleshooting.md) · [Release history](CHANGELOG.md)
+**[Start here](docs/Quick-Start.md)** · [Decoder options](docs/Quick-Start.md#choose-a-decoder) · [Receiver choices](docs/Hardware-Requirements.md) · [Troubleshooting](docs/Troubleshooting.md) · [Release history](CHANGELOG.md)
 
 ![Simulated InmarTracker console with numbered satellite, receiver, spectrum, channel, packet and aircraft controls](docs/images/dashboard.png)
 
@@ -14,7 +14,7 @@ InmarTracker is a receive-only L-band monitoring console for Classic Inmarsat AE
 
 | Your setup | Recommended path |
 | --- | --- |
-| Network RTL_TCP, network Pluto, or SkyDome XTR1 bridge | [Docker Compose](docs/Docker-Installation.md) includes the AERO and FANS workers. XTR1 requires a configuration step before first startup. |
+| Network RTL_TCP, network Pluto, or SkyDome XTR1 bridge | [Docker Compose](docs/Docker-Installation.md) includes the AERO, FANS and STD-C decoders. XTR1 requires a configuration step before first startup. |
 | Direct USB receiver on macOS or Windows | [Native build](docs/Native-Installation.md) with SoapySDR and the matching driver, or put the radio on an RTL_TCP server. |
 | Direct USB on Ubuntu or Debian | [Native build](docs/Native-Installation.md) or [Linux device mapping](docs/Docker-Installation.md#linux-usb). |
 | No radio yet | Run the [quick start](docs/Quick-Start.md) through the dashboard check. No account, rotator or API credential is required. |
