@@ -2,6 +2,15 @@
 
 [Follow the numbered screen tour](First-Reception.md) for a first session. Changes to tuning, trackers, the drive and automatic enrichment affect the station. Packet filters, the active layout and selected aircraft are local to the viewer.
 
+## Workspaces
+
+- **Broadband** contains station setup, dish pointing, receiver settings, spectrum, signal tracks and the track register. The status strip reports Aero and STD-C decoder activity. Valid STD-C packets include network control traffic, so a rising packet count can accompany an empty SafetyNET inbox.
+- **Aero** stacks P and C channels beside a tall packet log, with aircraft below. Choose **Panels → All Aero panels** to include assignments and diagnostics. A tracker selected in Broadband can filter the Aero packet log.
+  The header reports live P channels and valid units in the current band. Use **Panels → Aero diagnostics** for a focused layout or add individual panels to an existing layout. Aero counters follow the profile and center frequency. FANS and voice totals run from server startup across tunings. Skipped ACARS bodies may simply lack FANS data. Voice counts audio blocks queued for delivery, independent of playback.
+- **STD-C** contains decoder diagnostics, network activity and the SafetyNET inbox, map and reader. Switching screens alone never retunes the receiver.
+
+All three screens remember separate panel arrangements on this browser. Named layouts remain shared. STD-C retains your saved SafetyNET layouts. Choose **Panels → All panels** for the expanded grid or **Diagnostics**, **Network** or **SafetyNET** for a focused view. Drag and resize its broadcast list, map and reader like any other panel. You can recall an older mixed layout on Broadband or Aero. Station and receiver controls are available only on Broadband. Use **Panels → Reset layout** to restore the current screen's defaults.
+
 ## Monitoring layout
 
 Hover over a pane title, focus it with Tab or tap it for a quick definition. Press Escape or tap elsewhere to dismiss.
@@ -57,3 +66,80 @@ The packet log retains the latest 30 packets and a separate window of 30 with co
 Optional playback is available for [Docker](Docker-Installation.md) and [native builds](Native-Installation.md#optional-decoder-build). Follow all applicable laws if you use it. Use **Tune to channel** for a carrier outside the receiver window. Confirming retunes the single receiver and interrupts channels outside the new window. **Return to … MHz** appears beside the receiver controls and in C channels. It restores the original center after multiple voice retunes. The server remembers that center across page reloads and automatic retries and server restarts until you return, switch receivers or load another profile. Returning starts reception even after Release RX. Select Listen to monitor one channel at a time. Playback starts at 25% gain and uses 8 kHz mono PCM. Stop audio or close the tab to release the monitor. A receiver disconnect stops playback. No audio is recorded. A stale assignment or an unreceived beam can leave the monitor silent.
 
 [Signal identification and profiles](Signal-Reference.md) · [Aircraft and API settings](Aircraft-Enrichment.md)
+
+## STD-C network monitoring
+
+The **Packet log** retains the latest 200 packet descriptors for the active satellite profile. Pause freezes the list for this viewer while decoding continues. Times are UTC. Filter by packet type, EGC or failed checksums. Addressed entries link to their terminal when the Terminals panel is visible. Private message bodies and raw payloads are excluded.
+
+**Decoder diagnostics** reports counts since the profile monitor started. **Traffic activity** counts valid packets by type for the last 60 seconds and the monitor lifetime. These per-profile counters survive receiver reconnects but reset with the server. The header shows receiver session totals, which can differ after a reconnect or upgrade.
+
+- With valid packets and zero EGC fragments, no checksum-valid EGC fragments have reached the assembler during this interval.
+- Check **Other services**, **Other formats** and **Address errors** for packets outside the supported public text subset. **Missing start**, **Incomplete** and **Split errors** indicate assembly problems. **Frame gaps** counts discontinuities, not the exact number of missing frames.
+- **Accepted EGC** counts accepted texts including repeats. The SafetyNET inbox folds matching repeats and can contain fewer rows. An empty inbox does not establish that no warnings exist.
+
+**Network status** displays the last bulletin board. **Station directory** lists observed ocean-region and land station codes and advertised services. **Channel register** distinguishes the received preset from advertised station, signalling and assignment frequencies. Uplinks are references only. None of these observations retunes the receiver.
+
+### Terminals and vessel mappings
+
+Open **STD-C → Panels → Terminals + log** or enable **Terminals** in a custom layout. A station-wide S number identifies each six-digit hexadecimal forward MES ID. The registry starts with newly received, checksum-valid signalling. Earlier versions discarded terminal addresses, so older log entries cannot be linked retroactively.
+
+Select an S number to see first and last reception, associated land stations, cumulative counts and the last 150 packet events. These include individual polls, confirmations, assignments, announcements, login and logout acknowledgements, message status and status requests. Each reception counts, including repeated transmissions. The registry stores metadata only. An MES address can belong to a land terminal. It does not establish a vessel identity or position.
+
+Use **Associate vessel** on a terminal or **Add mapping** to enter a known ID before it is heard. **Edit mapping** can correct or remove the association without deleting packet history. Add a source or note to document the match. All viewers on the trusted station network can read and edit mappings. No external lookup is performed.
+
+**Import** accepts UTF-8 CSV or a JSON array, from a file or pasted text. Use up to 2,000 records and 1 MiB per import. Supply a six-digit hex `mes` (optional `0x` prefix) and at least one of `name`, `mmsi`, `imo`, or `callsign`. Use strings to preserve leading zeros. MMSI and IMO are checked for nine and seven digits respectively. These synthetic examples show both formats.
+
+```csv
+mes,name,mmsi,imo,callsign,source
+00ABCD,"Example, One",001234567,,TEST,Training
+```
+
+```json
+[{"mes":"00ABCD","name":"Example, One","mmsi":"001234567","callsign":"TEST","source":"Training"}]
+```
+
+Review the preview and confirm the import. Duplicate IDs within a file or invalid rows reject the entire batch. Existing associations are skipped. Resolve conflicts individually with **Edit mapping**. Keep the station database and mapping files private.
+
+## SafetyNET maritime broadcasts
+
+Choose **STD-C** beside **Aero** for the maritime workspace. Search or
+filter broadcasts on the left and select a message to open its map and full text.
+Switching workspaces leaves the radio alone. The built-in STD-C decoder
+starts automatically when the active satellite profile has an EGC preset inside
+the receiver band. No external decoder, additional service or UDP port is required.
+
+With an active receiver, use **Tune STD-C** and confirm to move the shared
+receiver if the channel is outside the current band. The receiver center is
+100 kHz above the preset to keep the carrier away from the DC spike. For
+4-F3 the reference carrier is 1537.700 MHz. **Return to … MHz** restores
+your saved band. Narrow receivers will miss Aero traffic while tuned away.
+A sufficiently wide receiver can decode both in the same window.
+Profiles without a preset show **No STD-C preset**.
+
+Allow about 20 seconds for initial frame synchronization. Valid packet counts
+include the bulletin board and other control packets. They do not imply a new
+public broadcast. Verify satellite, antenna pointing, frequency and gain if
+the display remains on **Searching for STD-C**. Only checksum-verified
+packets on supported public EGC text services enter the inbox.
+
+Ordinary messages and other EGC services are discarded. The
+inbox keeps the latest 100 entries in memory and folds exact repeats over
+a six-hour window. The map shows validated rectangular and circular broadcast
+addresses over a bundled [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/)
+basemap derived from QGIS World Map (Natural Earth v4.1). Rectangular extents are in degrees
+and circular radii in nautical miles (Inmarsat C SDM CD004, vol. 4 ch. 3 §3.10.1.7).
+When a broadcast supplies only a named region, no boundary is guessed. Receipt
+times are the station's clock, not publisher issue times. History is
+cleared on restart. A decoder's final packet cannot prove that earlier
+fragments arrived; this is not an approved navigation or distress receiver.
+
+[Inmarsat SafetyNET](https://www.inmarsat.com/safety/maritime-rescue-co-ordination-centres/safetynet/) ·
+[SatDump's STD-C parser](https://github.com/SatDump/SatDump/blob/master/plugins/inmarsat_support/stdc/module_stdc_parser.cpp)
+
+### Stack panels in one column
+
+In **Panels → Row placement**, choose **Under P channels** for C channels. Both share a column and the packet log beside them spans their combined height. Choose a numbered row to separate them again. Use **Channels + tall log** on Aero to arrange these three panels together and keep the remaining panels below. Stacking works on all workspaces. Named layouts remember stacks, and narrow phone screens display them in reading order.
+
+### Change the number of columns
+
+Under **Panels → Columns per row**, increase a row’s count to bring columns up from following rows. Reduce it to move trailing columns into a new row. A stack moves as one column. For precise placement, choose **Right of** in **Row placement**. Drag a vertical divider to adjust widths in that row. Narrow screens wrap extra columns automatically.

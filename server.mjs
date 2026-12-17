@@ -15,7 +15,7 @@ import {diagnostic} from './probe.mjs'
 import {reconcile} from './network-table.mjs'
 import {carrierOffset} from './offset.mjs'
 import {traffic,contrast,covered} from './traffic.mjs'
-import {listen,feedVoice,stopVoice,available} from './audio.mjs'
+import {listen,voiceStats,feedVoice,stopVoice,available} from './audio.mjs'
 import {monitor} from './plan.mjs'
 import {reconnect} from './reconnect.mjs'
 import {decoder} from './decoder.mjs'
@@ -30,6 +30,10 @@ import {point,stop,telemetry} from './drive.mjs'
 import {profiles,defaultId,centerFor,frequencies} from './profiles.mjs'
 import {privateIP,dataFile,readConfig,cfg,publicSite,updated,saveConfig,enabled,hasSite} from './station.mjs'
 import {catalog} from './orbits.mjs'
+import {terminalRegistry} from './terminals.mjs'
+import {monitorStdc} from './stdc-monitor.mjs'
+import {startStdc,stdcChannel} from './stdc.mjs'
+import {startSafetyNet} from './safetynet.mjs'
 const revision=spawnSync('git',['describe','--always','--dirty=+local','--abbrev=8','--exclude=*'],{encoding:'utf8',timeout:2000})
 const version='v'+JSON.parse(fs.readFileSync('package.json')).version+(revision.status===0?' · '+revision.stdout.trim():'')
 const orbits=catalog(cfg)
@@ -38,6 +42,21 @@ const {js,source:clientSource}=process.env.INMAR_PREBUILT_UI==='1'?
 const legal=licensePage()
 const html=fs.readFileSync('index.html')
 const port=8787
+let stdc,priorStdc
+const monitors=new Map()
+let registryDb
+try{registryDb=terminalRegistry(dataFile('terminal-registry.sqlite'))}
+catch{console.warn('Terminal registry unavailable. Check the station data directory.')}
+function stdcMonitor(){
+ if(!monitors.has(settings.profile))monitors.set(settings.profile,monitorStdc(Date.now,registryDb))
+ return monitors.get(settings.profile)
+}
+const safetyNet=startSafetyNet({
+ // Docker's published input must be restricted to host loopback (see the optional Compose override).
+ dockerPort:process.env.INMAR_CONTAINER==='1'&&process.env.INMAR_SAFETYNET_DOCKER==='1',
+ port:process.env.INMAR_SAFETYNET_PORT,
+ channel:process.env.INMAR_SAFETYNET_CHANNEL?.trim().slice(0,64)||'Inmarsat-C EGC'
+})
 let analysis,analysisKey
 let scan=survey(),probe,probeKey,automatic
 let aero,rx,drive={},busy=false,status='Idle'
@@ -115,6 +134,9 @@ if(importing){
   if(!process.env.INMAR_RESUME)fs.unlinkSync(resume)
   settings={...defaults,profile:defaultId,...saved.settings,hz:saved.hz,gain:saved.gain}
   homeHz=saved.homeHz||0
+  safetyNet.restore(saved.safetyNet?.rows)
+  priorStdc=saved.safetyNet?.native
+  stdcMonitor().restore(saved.safetyNet?.monitor)
   if(saved.analysis?.results&&!saved.analysis.running){
     analysisKey=logKey()
     analysis={snapshot:()=>saved.analysis,feed(){}}
@@ -153,7 +175,7 @@ async function sharedLayouts(req,res){
   }
   res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(layouts))
 }
-function state(){broadcast(JSON.stringify({version,receiverSources:receiver.sources,receiverError:receiver.error,enrichment:{provider:paid.status(),enabled:observations.autoEnrich===true,...enrichment.status(settings.profile,air.history.list())},layoutRevision:layouts.revision,autoAero:{enabled:observations.autoAero!==false,...automatic?.snapshot()},handoff:handoff.snapshot(),libacars:fans.status(),catalog:bank().catalog().filter(([id])=>!heard().some(r=>r.fromU===id)),manual:bank().visible(settings),analysis:analysisKey===logKey()?analysis?.snapshot():null,unknown:scan.snapshot(),probe:probeKey===logKey()?probe?.snapshot():null,network,heard:heard(),saveError:trackerError||saveError||flightStore.error,frequencies:bank().plan(frequencies(settings.profile,heard())),homeHz,switching,site:publicSite(cfg),orbit:orbits.snapshot(),air:air.snapshot(),available,drive,status,...settings,drivers,retryAt,aero:aero?.snapshot(),active:!!rx,busy}))}
+function state(){broadcast(JSON.stringify({version,receiverSources:receiver.sources,receiverError:receiver.error,enrichment:{provider:paid.status(),enabled:observations.autoEnrich===true,...enrichment.status(settings.profile,air.history.list())},layoutRevision:layouts.revision,autoAero:{enabled:observations.autoAero!==false,...automatic?.snapshot()},handoff:handoff.snapshot(),libacars:fans.status(),fansStats:fans.snapshot(),voiceStats:voiceStats(),catalog:bank().catalog().filter(([id])=>!heard().some(r=>r.fromU===id)),manual:bank().visible(settings),analysis:analysisKey===logKey()?analysis?.snapshot():null,unknown:scan.snapshot(),probe:probeKey===logKey()?probe?.snapshot():null,network,heard:heard(),saveError:trackerError||saveError||flightStore.error,frequencies:bank().plan(frequencies(settings.profile,heard())),homeHz,switching,site:publicSite(cfg),orbit:orbits.snapshot(),air:air.snapshot(),available,drive,status,...settings,drivers,retryAt,aero:aero?.snapshot(),active:!!rx,busy}))}
 const handoff=arrival()
 let generation=0,command=0
 function cancelTune(reason){
@@ -275,6 +297,11 @@ async function stream(signal,log){
   fft.on('exit',()=>{if(!controller.signal.aborted)fail(Error('FFT exited'))})
   let pending=Buffer.alloc(0),counter=0,iqTail=Buffer.alloc(0)
   const stride=bytesPerSecond(settings)/rate
+  stdc=startStdc(settings,safetyNet,stdcMonitor())
+  if(stdc&&priorStdc?.frequency===stdcChannel(settings).frequency){
+    for(const key of ['frames','packets'])if(Number.isSafeInteger(priorStdc[key]))stdc.info[key]=priorStdc[key]
+  }
+  priorStdc=null
   let decode=null
   const queued=[]
   let queuedBytes=0
@@ -329,6 +356,7 @@ async function stream(signal,log){
     await acquire(cfg,settings,b=>{
       if(fft.stdin.writableLength>bytesPerSecond(settings))throw Error('DSP overloaded')
       fft.stdin.write(b)
+      stdc?.feed(b)
       if(decode)decode.feed(b)
       else{
         // Keep sample alignment while waiting for the first averaged FFT.
@@ -352,6 +380,7 @@ async function stream(signal,log){
     if(analysis?.snapshot().running)analysis.stop('Receiver interrupted')
     if(probe?.snapshot().running)probe.stop('Receiver interrupted')
     automatic?.pause();automatic=null
+    stdc?.close();stdc=null
     stopVoice();controller.abort();fft.kill();aero?.close?.()
   }
 }
@@ -369,6 +398,13 @@ function serve(address,ready){
  const server=http.createServer(async(req,res)=>{
    const host=req.headers.host,origin='http://'+host
    if(!hosts.has(host)){res.writeHead(403).end();return}
+   if(req.method==='GET'&&['/stdc','/safetynet','/safetynet/stats'].includes(req.url)){
+     const native={...stdcChannel(settings),...stdc?.info}
+     const body=req.url==='/safetynet/stats'?{...native,count:safetyNet.count()}:{...safetyNet.snapshot(),native,...(req.url==='/stdc'&&{monitor:stdcMonitor().snapshot()})}
+     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+        .end(JSON.stringify(body))
+     return
+   }
    if(req.method==='GET'&&['/licenses','/ui-source.json'].includes(req.url)){
      const download=req.url==='/ui-source.json'
      res.setHeader('Content-Type',download?'application/json':'text/html; charset=utf-8')
@@ -388,6 +424,27 @@ function serve(address,ready){
      const url=new URL(req.url,origin)
      if(switching&&['/profile','/start','/receiver','/release','/return','/retune'].includes(url.pathname))throw Error('Receiver is switching bands')
      switch(url.pathname){
+       case '/terminals':{
+         if(!registryDb)throw Error('Terminal registry unavailable. Check station storage.')
+         const chunks=[]
+         let bytes=0
+         for await(const chunk of req){
+          bytes+=chunk.length
+          if(bytes>2*1024*1024)throw Error('Registry request too large.')
+          chunks.push(chunk)
+         }
+         let input
+         try{input=JSON.parse(Buffer.concat(chunks).toString())}catch{throw Error('Invalid registry request.')}
+         if(!input||typeof input!=='object')throw Error('Invalid registry request.')
+         let result
+         try{result=registryDb.request(input)}catch(e){
+          if(e.code)throw Error('Terminal storage error.')
+          throw e
+         }
+         res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
+         res.end(JSON.stringify(result))
+         return
+       }
        case '/flight-provider':{
          if(!['127.0.0.1:'+port,'localhost:'+port].includes(host))throw Error('Configure on the station at 127.0.0.1')
          let body=''

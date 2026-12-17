@@ -46,6 +46,26 @@ and SoapySDR with RTL-SDR, HackRF and Pluto drivers.
 
 Optional voice support is off by default. To enable it, add `ENABLE_VOICE=true` to the project’s local `.env` file, preserving any existing settings. Run `docker compose up -d --build`. To disable it, set the value to `false` and rebuild the same way. Rebuilding replaces the container and interrupts reception. Follow all applicable laws if you use this feature.
 
+## SafetyNET
+
+The default image builds and runs the [native STD-C decoder](User-Guide.md#safetynet-maritime-broadcasts) from receiver IQ. No separate decoder or Compose override is required.
+
+## Optional SafetyNET input
+
+Use `compose.safetynet.yaml` alongside the existing Compose files to accept
+SatDump UDP from the Docker host only. When you are ready to rebuild during
+a reception break, for a local-only dashboard run:
+
+```sh
+docker compose -f compose.yaml -f compose.safetynet.yaml up -d --build --wait
+```
+
+Include `-f compose.lan.yaml` before `-f compose.safetynet.yaml` if you already
+use the LAN dashboard. The UDP port remains published only at the host's
+`127.0.0.1:9877`; leave it bound there. Set SatDump's `inmarsat_stdc_parser`
+UDP sink to that address and port for completed EGC JSON messages.
+This does not configure SatDump or retune either receiver.
+
 ## LAN and receiver connectivity
 
 For tablet access on a trusted LAN, add the following to the ignored `.env`

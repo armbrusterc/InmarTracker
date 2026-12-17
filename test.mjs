@@ -359,6 +359,11 @@ await import('./tests/auto-aero.mjs')
  const {changeLayouts}=await import('./shared-layouts.mjs')
  const layout={order:['waterfall','packets'],lengths:[2],station:true,receiver:false,
   sizes:{'wide-2-waterfall-packets@2':{band0:[500,400],heights:{waterfall:320,packets:240}}}}
+ const sea={order:['coverage','reader','broadcasts'],lengths:[1,2],station:false,receiver:false,
+  sizes:{'wide-2-coverage-reader-broadcasts@1.2':{band1:[420,600],heights:{coverage:300,reader:360,broadcasts:420}}}}
+ const savedSea=changeLayouts({revision:0,list:[]},{mode:'new',revision:0,name:'Sea',layout:sea})
+ assert.deepEqual(savedSea.list[0].layout.sizes,sea.sizes)
+ assert.throws(()=>changeLayouts({revision:0,list:[]},{mode:'new',revision:0,name:'Mixed',layout:{...sea,order:['coverage','packets','broadcasts']}}))
  const store=changeLayouts({revision:0,list:[]},{mode:'new',revision:0,name:'Desktop',layout})
  assert.deepEqual(store.list[0].layout.sizes,layout.sizes)
  const incoming={mode:'import',rows:[{name:'Desktop',layout},{name:'Desktop',layout:{...layout,station:false}}]}
@@ -383,6 +388,7 @@ await import('./tests/auto-aero.mjs')
  assert.equal(sourcePackets(rows,null),rows)
 }
 await import('./tests/flight.mjs')
+await import('./tests/safetynet.mjs')
 
 import {nextAircraft} from './enrich-queue.mjs'
 {
@@ -394,4 +400,39 @@ import {nextAircraft} from './enrich-queue.mjs'
  assert.equal(nextAircraft(queue,rows,checked,'d'),'d')
  assert.equal(nextAircraft(queue,rows.slice(3),checked,'a'),'c')
  assert.equal(nextAircraft(queue,rows.slice(3),{c:{error:'offline'}}),undefined)
+}
+await import('./tests/stdc.mjs')
+await import('./tests/terminals.mjs')
+import './tests/decoder-stats.mjs'
+
+{
+ const {stackPanel,splitRows,movePanel,layoutSuffix}=await import('./layouts.mjs')
+ const {changeLayouts}=await import('./shared-layouts.mjs')
+ const rows=[['channels','packets'],['calls'],['aircraft']]
+ const prefs={station:false,receiver:false,order:rows.flat(),lengths:[2,1,1]}
+ const layout=stackPanel(prefs,rows,'calls','channels')
+ assert.deepEqual(layout.order,['channels','calls','packets','aircraft'])
+ const key='wide-2'+layoutSuffix(layout)
+ layout.sizes={[key]:{band0:[1,2]}}
+ const save=layout=>changeLayouts({list:[],revision:1},{mode:'new',name:'Stack',layout,revision:1}).list[0].layout
+ assert.deepEqual(save(layout).under,{calls:'channels'})
+ assert.deepEqual(save(layout).sizes,layout.sizes)
+ assert.throws(()=>save({...layout,under:{calls:'channels',channels:'calls'}}))
+ assert.equal(movePanel(layout,splitRows(layout.order,layout.lengths),'calls','aircraft','right').under,undefined)
+}
+
+{
+ const {columnsFor,setColumns,layoutSuffix}=await import('./layouts.mjs')
+ const rows=[['channels','calls','packets'],['aircraft','grants','master']]
+ const prefs={order:rows.flat(),lengths:[3,3],under:{calls:'channels'}}
+ prefs.sizes={['wide-3'+layoutSuffix(prefs)]:{band0:[2,1],band1:[1,1,1]}}
+ const split=setColumns(prefs,rows,1,2)
+ assert.deepEqual(split.lengths,[3,2,1])
+ assert.deepEqual(split.sizes['wide-2'+layoutSuffix(split)].band0,[2,1])
+ const next=setColumns(prefs,rows,0,4)
+ assert.deepEqual(next.lengths,[5,1])
+ assert.deepEqual(next.under,prefs.under)
+ assert.deepEqual(columnsFor(rows,prefs.under)[0],[['channels','calls'],['packets']])
+ assert.deepEqual(setColumns(prefs,rows,0,1).lengths,[2,1,3])
+ assert.equal(setColumns(prefs,rows,0,6),prefs)
 }

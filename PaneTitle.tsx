@@ -3,6 +3,19 @@ import {createPortal} from 'react-dom'
 import {names} from './layouts.mjs'
 
 const help={
+ aeroDiag:'Accepted signalling units by channel bit rate, tables and packets for this tuning and profile. A live P channel has confirmed traffic within 12 seconds.',
+ fansDiag:'ACARS bodies submitted to libacars since server startup. Skipped bodies include ordinary traffic without a supported FANS payload.',
+ voiceDiag:'Monitor activity since server startup. Counts 320-byte audio blocks queued for playback or discarded before transmission. Input overruns stop the monitor.',
+ terminals:'Forward-link MES addresses observed in valid STD-C signalling. Vessel associations are supplied by viewers or imports. Select a terminal for counts and packet history.',
+ stdlog:'Last 200 packet descriptors, newest first. The log omits private message text and terminal identifiers. Select EGC to inspect fragment handling.',
+ diagnostics:'Counts since monitoring began for this profile. A checksum failure excludes a packet from accepted traffic. Multiple fragments can form one broadcast.',
+ network:'Last valid bulletin board for this profile. Status and service flags are advertised by the network.',
+ stations:'Ocean region and Land Earth Station (LES) identifiers observed in bulletins or station lists, with advertised services.',
+ frequencies:'Frequencies observed on air or announced in station lists, signalling and assignments. Uplinks are references only.',
+ activity:'Valid packets per type over the last 60 seconds and since monitoring began. Bulletin boards are included.',
+ broadcasts:'Supported public SafetyNET messages from the station. Select one to inspect its text and addressed area.',
+ coverage:'The broadcast address determines the footprint. Named regions do not have a plotted boundary.',
+ reader:'Message text, sequence, priority and local receipt times. Reception can be incomplete.',
  scope:'Current signal power and its history across the tuned band. Select a peak to place a manual track.',
  fft:'Signal power by frequency, in decibels above the band median. Select a peak to mark its frequency.',
  waterfall:'Frequency runs left to right. New samples enter at the top. Brighter traces indicate stronger signals.',

@@ -9,14 +9,16 @@ export function fansText(packet){
   return packet.body.replace(/^- #[A-Z0-9]{2}\/[A-Z0-9]{2} (?=\/?[A-Z0-9]{4,7}\.(?:AT1|CR1|CC1|DR1|ADS|DIS))/,'')
 }
 
-export function fansDecoder(path=process.platform==='win32'?'build/Release/fans.exe':'build/fans'){
+export function fansDecoder(path=process.platform==='win32'?'build/Release/fans.exe':'build/fans',start=spawn){
   let worker,retry=0,status=existsSync(path)?'Ready':'Not installed'
+  const counts={submitted:0,skip:0,crc:0,invalid:0,'ADS-C':0,CPDLC:0,dropped:0,lost:0}
   function launch(){
-    const child=spawn(path,[],{stdio:['pipe','pipe','inherit']})
+    const child=start(path,[],{stdio:['pipe','pipe','inherit']})
     const pending=[]
     worker={child,pending}
     const fail=()=>{
       if(worker?.child!==child)return
+      counts.lost+=pending.length
       worker=null
       status='Unavailable'
       retry=Date.now()+10000
@@ -30,17 +32,20 @@ export function fansDecoder(path=process.platform==='win32'?'build/Release/fans.
       if(line.startsWith('libacars ')){status=line;return}
       const done=pending.shift()
       const [protocol,hex]=line.split(' ')
-      if(done&&['ADS-C','CPDLC'].includes(protocol)&&hex){
+      if(!done)return
+      if(['ADS-C','CPDLC'].includes(protocol)&&hex){
+        counts[protocol]++
         done({protocol,text:Buffer.from(hex,'hex').toString('utf8').trim()})
-      }
+      }else counts[['skip','crc'].includes(protocol)?protocol:'invalid']++
     })
   }
   function decode(packet,done){
-    if(status==='Not installed'||Date.now()<retry||packet.kind!=='ACARS'||!packet.body||packet.fans)return
+    if(status==='Not installed'||packet.kind!=='ACARS'||!packet.body||packet.fans)return
+    if(Date.now()<retry||worker?.pending.length>=100){counts.dropped++;return}
     if(!worker)launch()
-    if(worker.pending.length>=100)return
+    counts.submitted++
     worker.pending.push(done)
     worker.child.stdin.write(Buffer.from(fansText(packet)).toString('hex')+'\n')
   }
-  return {decode,status:()=>status,close:()=>worker?.child.stdin.end()}
+  return {decode,snapshot:()=>({...counts,pending:worker?.pending.length??0}),status:()=>status,close:()=>worker?.child.stdin.end()}
 }

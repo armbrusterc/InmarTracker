@@ -3,8 +3,9 @@
 import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
 
-const files=['station.json','receiver-settings.json','inmarsat-cache.json','channel-observations.json','tracker-registry.json','saved-layouts.json','flight-cache.jsonl']
+const files=['terminal-registry.sqlite','station.json','receiver-settings.json','inmarsat-cache.json','channel-observations.json','tracker-registry.json','saved-layouts.json','flight-cache.jsonl']
 const rows=files.filter(file=>fs.existsSync(file)).map(file=>{
+ if(file.endsWith('.sqlite'))return [file,fs.readFileSync(file,'base64')]
  const text=fs.readFileSync(file,'utf8')
  if(!file.endsWith('.jsonl'))JSON.parse(text)
  return [file,text]
@@ -15,8 +16,9 @@ const script=`
  const rows=JSON.parse(fs.readFileSync(0,'utf8'))
  if(fs.readdirSync('/data').length)throw Error('Refusing to overwrite a nonempty station volume.')
  for(const [file,text] of rows){
-   fs.writeFileSync('/data/'+file,text,{flag:'wx',mode:0o600})
-   if(fs.readFileSync('/data/'+file,'utf8')!==text)throw Error('Copy failed: '+file)
+   const encoding=file.endsWith('.sqlite')?'base64':'utf8'
+   fs.writeFileSync('/data/'+file,Buffer.from(text,encoding),{flag:'wx',mode:0o600})
+   if(fs.readFileSync('/data/'+file,encoding)!==text)throw Error('Copy failed: '+file)
    console.log('Verified '+file)
  }
 `

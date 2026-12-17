@@ -1,20 +1,22 @@
-import {names,saveNamed,snapshot} from './layouts.mjs'
+import {validStacks,names,compatible,saveNamed,snapshot} from './layouts.mjs'
 
 function validated(layout){
  const {order,station,receiver,stacked=false,lengths,sizes={}}=layout??{}
  const valid=n=>Number.isFinite(n)&&n>0&&n<=100000
  const check=ok=>{if(!ok)throw Error('Invalid panel arrangement or dimensions.')}
  check(Array.isArray(order)&&order.length&&order.every(id=>typeof id==='string'&&Object.hasOwn(names,id))&&new Set(order).size===order.length)
+ check(compatible(order,"safetynet")||compatible(order,"aero"))
  check([station,receiver,stacked].every(v=>typeof v==='boolean'))
  if(lengths!==undefined)check(Array.isArray(lengths)&&lengths.every(n=>Number.isInteger(n)&&n>0)&&lengths.reduce((a,b)=>a+b,0)===order.length)
  check(sizes&&typeof sizes==='object'&&!Array.isArray(sizes))
+ check(validStacks(layout))
  const result=snapshot(layout)
  for(const [key,values] of Object.entries(result.sizes)){
   check(/^(wide|medium|phone)-\d+-/.test(key)&&values&&typeof values==='object'&&!Array.isArray(values))
   for(const [k,v] of Object.entries(values)){
    if(key.startsWith('phone-'))check(order.includes(k)&&valid(v))
    else if(k==='heights')check(v&&Object.keys(v).length===order.length&&order.every(id=>valid(v[id])))
-   else check(/^(rows|cols|band\d+)$/.test(k)&&Array.isArray(v)&&v.length<=10&&v.every(valid))
+   else check(/^(rows|cols|band\d+)$/.test(k)&&Array.isArray(v)&&v.length<=Object.keys(names).length&&v.every(valid))
   }
  }
  return result

@@ -1,0 +1,8 @@
+services:
+  inmartracker:
+    environment:
+      INMAR_SAFETYNET_DOCKER: "1"
+      INMAR_SAFETYNET_PORT: "9877"
+      INMAR_SAFETYNET_CHANNEL: "${INMAR_SAFETYNET_CHANNEL:-Inmarsat-C EGC}"
+    ports:
+      - "127.0.0.1:9877:9877/udp"

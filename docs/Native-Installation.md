@@ -1,10 +1,10 @@
 # Native installation
 
-Use native mode for a local USB radio or to build individual workers. **The basic build provides the spectrum and signal analyzer.** RTL_TCP and XTR1 work without SoapySDR. The P-channel decoder, audio and FANS require additional libraries. For the shortest route from network radio to decoded messages use [Docker](Docker-Installation.md).
+Use native mode for a local USB radio or to build individual workers. **The basic build provides the spectrum, signal analyzer and built-in STD-C worker.** RTL_TCP and XTR1 work without SoapySDR. The P-channel decoder, audio and FANS require additional libraries. For the shortest route from network radio to decoded messages use [Docker](Docker-Installation.md).
 
 ## Prepare the host
 
-Install Node.js 22 or newer with npm, CMake 3.19 or newer, Git and a C++20 toolchain. Check `node --version`, `npm --version` and `cmake --version`. Open a terminal in the directory containing package.json. Keep the build directory named `build` because the server uses that path.
+Install Node.js 22.13 or newer (the terminal registry uses built-in SQLite) with npm, CMake 3.19 or newer, Git and a C++20 toolchain. Check `node --version`, `npm --version` and `cmake --version`. Open a terminal in the directory containing package.json. Keep the build directory named `build` because the server uses that path.
 
 ### macOS
 

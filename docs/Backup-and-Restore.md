@@ -8,6 +8,7 @@ Use a private destination outside the repository. The backup can contain exact l
 | --- | --- |
 | Location, drive configuration, named layouts, tracker IDs and learned channels | Live samples, packet and assignment history, per-aircraft messages |
 | Orbit cache, aircraft lookup cache, usage counters and provider settings | Pending tuning and voice playback |
+| Terminal IDs, station associations, packet counts and the latest 150 events per terminal | STD-C packet log and SafetyNET inbox |
 | Receiver presets, active RX preference, profile and return center | Unsaved edits |
 
 A restore recovers settings and cached results. Aircraft rows reappear when aircraft are heard. A browser's current panel arrangement may be local to that browser. Save a named layout to share it.
@@ -60,6 +61,7 @@ Stop the server. Copy the following files if present from the project root or th
 
 - `station.json`, `receiver-settings.json`, `inmarsat-cache.json`, `channel-observations.json`
 - `tracker-registry.json`, `saved-layouts.json`
+- `terminal-registry.sqlite` (private terminal history and vessel mappings, copy only with the server stopped)
 - `flight-cache.jsonl`, `flight-provider.json`, `flight-admin.txt`
 
 Keep `lan-ip.txt` in the project root and check its address before reuse. To migrate a native setup into Docker, see [first import](Docker-Installation.md#before-the-first-start).

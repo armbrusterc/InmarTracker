@@ -1,5 +1,14 @@
 # InmarTracker releases
 
+## 0.28.0-beta.2 · Source beta
+
+- Receive Inmarsat-C directly from the SDR with the native STD-C decoder. Inspect network signalling, decode supported SafetyNET broadcasts and view addressed areas. No SatDump installation is required.
+- Track MES terminals and associate vessels manually or through imports. The station stores the registry in SQLite.
+- Switch between Broadband, Aero and STD-C workspaces. Stack panels, choose columns per row and save layouts for other viewers.
+- Inspect Aero, FANS and voice diagnostics alongside STD-C counters.
+
+Back up the station before upgrading. Native installations require Node.js 22.13 or newer. Existing layouts remain available. Use **Panels → Reset layout** to try the new defaults. A single narrowband receiver may need retuning when switching services. SafetyNET reception can be incomplete. Do not rely on it for navigation or distress monitoring.
+
 ## 0.28.0-beta.1 · Source beta
 
 Docker with a network receiver is the recommended starting point. Native macOS builds have been tested. Native Windows and Linux hardware support remains experimental. Back up existing stations before upgrading.

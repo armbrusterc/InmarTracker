@@ -35,3 +35,7 @@ The [InmarScope revision used by this release](https://github.com/SarahRoseLives
 Docker uses the Node.js Debian bookworm slim base. The Node distribution includes its [license and bundled software notices](https://github.com/nodejs/node/blob/main/LICENSE) at /usr/local/LICENSE. Debian packages retain /usr/share/doc/&lt;package&gt;/copyright and /usr/share/common-licenses. These include SoapySDR, RTL-SDR and HackRF modules and device libraries, libiio, libad9361, libusb, Jansson, libxml2, zlib and their dependencies. Consult the exact package records in the built image. The [distribution guide](docs/Licensing.md) describes source delivery, inspection and replacement of shared libraries.
 
 [CelesTrak](https://celestrak.org/), [adsbDB](https://www.adsbdb.com/), [ADSB.lol](https://www.adsb.lol/), [FlightAware](https://www.flightaware.com/commercial/aeroapi/) and [Flightradar24](https://fr24api.flightradar24.com/) supply external data under their respective terms. ADSB.lol data is provided under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). InmarTracker's software license does not grant rights to redistribute external data, received traffic, credentials or recordings.
+
+## STD-C map
+
+The simplified land outlines in `safetynet-land.mjs` use [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) v4.1 public-domain land data via the QGIS World Map.

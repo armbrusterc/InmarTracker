@@ -1,4 +1,4 @@
-import {names,arrange,splitRows,movePanel,layoutSuffix} from './layouts.mjs'
+import {columnsFor,setColumns,stackPanel,validStacks,names,compatible,maritime,stdcRows,arrange,splitRows,movePanel,layoutSuffix} from './layouts.mjs'
 import {useSavedLayouts} from './SavedLayouts'
 import {Resizers,PhoneResizer} from './Resize'
 import {template,bands,rowPlacement,packPanels} from './resize.mjs'
@@ -6,21 +6,28 @@ import React,{createContext,useContext,useState} from 'react'
 
 const plots=['scope','fft','waterfall']
 const slots=Object.keys(names).slice(0,6)
-const defaults={order:slots,station:true,receiver:true}
-const key='inmar.workspace.v2'
-function readOrder(){
+const broadband={order:['waterfall','peaks','master'],lengths:[1,2],station:true,receiver:true}
+const initial={
+ safetynet:{order:stdcRows.flat(),lengths:stdcRows.map(row=>row.length),station:false,receiver:false},
+ broadband:{...broadband,sizes:{['wide-2'+layoutSuffix(broadband)]:{heights:{waterfall:207,peaks:337,master:337}}}},
+ aero:{order:['channels','calls','packets','aircraft'],lengths:[3,1],under:{calls:'channels'},station:false,receiver:false}
+}
+const key=screen=>'inmar.workspace.v3.'+screen
+function readOrder(screen){
+ const defaults=initial[screen]
  try{
-  const saved=JSON.parse(localStorage.getItem(key)||'null')
-  const order=saved?.order??JSON.parse(localStorage.getItem('inmar.panelOrder.v1')||'null')
-  if(Array.isArray(order)&&order.length&&new Set(order).size===order.length&&order.every(id=>Object.hasOwn(names,id)))
-    return {...defaults,...saved,order}
+  const saved=JSON.parse(localStorage.getItem(key(screen))||'null')
+  const order=saved?.order
+  if(Array.isArray(order)&&order.length&&validStacks(saved)&&compatible(order,screen)&&new Set(order).size===order.length&&order.every(id=>Object.hasOwn(names,id)))
+    return {station:defaults.station,receiver:defaults.receiver,...saved,order}
  }catch{}
  return defaults
 }
 const Layout=createContext(null)
 export function useVisible(id){return useContext(Layout).prefs.order.includes(id)}
-export function Workspace({children}){
- const [prefs,set]=useState(readOrder)
+export function Workspace({children,screen}){
+ const [layouts,set]=useState(()=>({safetynet:readOrder('safetynet'),broadband:readOrder('broadband'),aero:readOrder('aero')}))
+ const prefs=layouts[screen],defaults=initial[screen]
  const {order}=prefs
  const [source,select]=useState('')
  const [target,hover]=useState(null)
@@ -31,21 +38,23 @@ export function Workspace({children}){
   return ()=>window.removeEventListener('resize',change)
  },[])
  const cancel=()=>{select('');hover(null)}
+ React.useEffect(()=>{cancel()},[screen])
  function save(next){
-  set(next)
-  try{localStorage.setItem(key,JSON.stringify(next))}catch{}
+  set(old=>({...old,[screen]:next}))
+  try{localStorage.setItem(key(screen),JSON.stringify(next))}catch{}
   cancel()
  }
  function swap(a,b){
   if(!a||!b||a===b)return cancel()
-  save({...prefs,order:order.map(id=>id===a?b:id===b?a:id)})
+  const replace=id=>id===a?b:id===b?a:id
+  const under=prefs.under&&Object.fromEntries(Object.entries(prefs.under).map(([k,v])=>[replace(k),replace(v)]))
+  save({...prefs,under,order:order.map(replace)})
  }
  function toggle(id){
   if(order.includes(id)&&order.length===1)return
   if(prefs.lengths){
    const next=splitRows(order,prefs.lengths).map(row=>row.filter(k=>k!==id))
    if(!order.includes(id)){
-    if(next.at(-1).length>=3)next.push([])
     next.at(-1).push(id)
    }
    return save(arrange(prefs,next))
@@ -64,8 +73,8 @@ export function Workspace({children}){
   save(movePanel(prefs,rows,id,over.id,over.side))
  }
  const slot=id=>slots[order.indexOf(id)]
- return <Layout.Provider value={{rows,view,drop,slot,source,target,select,hover,swap,cancel,save,prefs,toggle,classic}}>
- <div className="workspace" data-spectrum={slot('scope')} data-peaks={slot('peaks')}
+ return <Layout.Provider value={{screen,defaults,rows,view,drop,slot,source,target,select,hover,swap,cancel,save,prefs,toggle,classic}}>
+ <div className="workspace" data-screen={screen} data-spectrum={slot('scope')} data-peaks={slot('peaks')}
  data-station={prefs.station} data-receiver={prefs.receiver}
  onKeyDown={e=>{if(e.key==='Escape')cancel()}}>
  {children}
@@ -80,7 +89,7 @@ function grid(lines,cols){
  for(let i=0;i<rows;i++){
   const row=lines[i]
   const plot=row.some(id=>plots.includes(id))
-  const min=row.includes('scope')?280:plot?235:row.includes('peaks')?174:145
+  const min=maritime.includes(row[0])?260:row.includes('scope')?280:plot?235:row.includes('peaks')?174:145
   minimum+=min
   heights.push('minmax('+min+'px,'+(plot?1.6:1)+'fr)')
   const cells=[...Array(cols-row.length).fill(row[0]),...row]
@@ -108,10 +117,12 @@ export function Dashboard({children}){
   observer.observe(el)
   return ()=>observer.disconnect()
  },[])
- React.useEffect(()=>preview(null),[view])
+ React.useEffect(()=>preview(null),[view,prefs.order])
  const phone=view==='phone',wide=view==='wide'
  const capacity=Math.max(wide?4:2,Math.floor(bounds.width/250))
- const lines=rows.flatMap(row=>Array.from({length:Math.ceil(row.length/capacity)},(_,i)=>row.slice(i*capacity,(i+1)*capacity)))
+ const under=prefs.under??{}
+ const roots=rows.map(row=>row.filter(id=>!under[id]))
+ const lines=roots.flatMap(row=>Array.from({length:Math.ceil(row.length/capacity)},(_,i)=>row.slice(i*capacity,(i+1)*capacity)))
  const cols=classic?(wide?3:2):Math.max(...lines.map(row=>row.length))
  const layout=view+'-'+cols+layoutSuffix(prefs)
  // Use the other desktop/tablet width profile when the row geometry matches.
@@ -144,9 +155,23 @@ export function Dashboard({children}){
   if(width)style.gridTemplateColumns=width
   if(height)style.gridTemplateRows=height
  }
- const groups=bands(matrix,areas,order)
- const placements=prefs.lengths?{...Object.fromEntries(lines.map((row,i)=>['band'+i,row.map(()=>1)])),...sizes}:sizes
- const packed=!phone&&bounds.width&&sizes.heights&&packPanels(groups,placements,bounds.width,bounds.gap)
+ const base=bands(matrix,areas,order)
+ const groups=prefs.under?{}:base
+ const heights={}
+ if(prefs.under)for(const row of lines){
+  const stacks=row.map(id=>[id,...order.filter(k=>under[k]===id)])
+  const minimum=id=>plots.includes(id)?280:maritime.includes(id)?260:220
+  const total=Math.max(...stacks.map(stack=>stack.reduce((n,k)=>n+minimum(k)+bounds.gap,0)))
+  for(const stack of stacks){
+   const extra=(total-stack.reduce((n,k)=>n+minimum(k)+bounds.gap,0))/stack.length
+   for(const id of stack){
+    groups[id]={...base[stack[0]],panel:id,stacks:stacks.some(s=>s.length>1)?stacks:null}
+    heights[id]=minimum(id)+extra
+   }
+  }
+ }
+ const placements=prefs.lengths?{...(prefs.under?{heights}:{}),...Object.fromEntries(lines.map((row,i)=>['band'+i,row.map(()=>1)])),...sizes}:sizes
+ const packed=!phone&&bounds.width&&placements.heights&&packPanels(groups,placements,bounds.width,bounds.gap)
  if(packed)Object.assign(style,{minHeight:packed.height+12,flex:'0 0 auto',height:packed.height+12,gridTemplateRows:'none',gridTemplateAreas:'none',gridTemplateColumns:'none'})
  const place=id=>phone||!groups[id]?{}:packed?packed.boxes[id]:rowPlacement(groups[id],placements,bounds.width,bounds.gap)
  return <Sizes.Provider value={{phone,sizes,commit,preview,place}}>
@@ -156,41 +181,77 @@ export function Dashboard({children}){
  </div></Sizes.Provider>
 }
 export function PanelPicker({revision}){
- const {save,prefs,toggle,rows}=useContext(Layout)
+ const {save,prefs,toggle,rows,screen,defaults}=useContext(Layout)
  const {order}=prefs
- const {quick,manager}=useSavedLayouts(names,prefs,save,revision)
+ const columns=columnsFor(rows,prefs.under)
+ const {quick,manager}=useSavedLayouts(names,prefs,save,revision,screen)
  return <>
  <div className="layout-tools">{quick}
  <button className="panel-picker" popoverTarget="panel-menu">Panels · {order.length} ▾</button></div>
  <div popover="auto" id="panel-menu">
- <nav><strong>Workspace</strong><button popoverTarget="panel-menu" popoverTargetAction="hide">Done</button></nav>
+ <nav><strong>{{aero:'Aero',broadband:'Broadband',safetynet:'STD-C'}[screen]} layout</strong><button popoverTarget="panel-menu" popoverTargetAction="hide">Done</button></nav>
  {manager}
  <small>QUICK LAYOUTS</small>
  <div className="presets">
- <button onClick={()=>save({...prefs,lengths:undefined,order:['scope','master']})}>Monitor</button>
- <button onClick={()=>save({...prefs,lengths:undefined,stacked:false,order:['fft','waterfall','master','packets']})}>Split plots</button>
- <button onClick={()=>save({...prefs,lengths:undefined,stacked:true,order:['fft','waterfall']})}>Stack plots</button>
- <button onClick={()=>save({...prefs,lengths:undefined,order:['master']})}>Trackers only</button>
- <button style={{flexBasis:'100%'}} onClick={()=>save(arrange(prefs,[['waterfall','packets'],...rows.map(row=>row.filter(id=>!['waterfall','packets'].includes(id)))]))}>Waterfall + Packets on top</button>
+ {screen==='safetynet'?<>
+ <button onClick={()=>save(arrange(prefs,[['terminals','stdlog']]))}>Terminals + log</button>
+ <button onClick={()=>save(arrange(prefs,stdcRows))}>All panels</button>
+ <button onClick={()=>save(arrange(prefs,[['stdlog','diagnostics'],['network','activity']]))}>Diagnostics</button>
+ <button onClick={()=>save(arrange(prefs,[['network','stations'],['frequencies','activity']]))}>Network</button>
+ <button onClick={()=>save(arrange(prefs,[maritime.slice(6,9)]))}>SafetyNET</button>
+ <button onClick={()=>save(arrange(prefs,[['coverage'],['broadcasts','reader']]))}>Map on top</button>
+ <button onClick={()=>save(arrange(prefs,[['broadcasts','reader']]))}>Text only</button>
+ </>:<>
+ {screen==='aero'&&<button onClick={()=>{
+  const top=['channels','packets','calls']
+  const next=arrange({...prefs,under:undefined},[top,...rows.map(row=>row.filter(id=>!top.includes(id)))])
+  save(stackPanel(next,splitRows(next.order,next.lengths),'calls','channels'))
+ }}>Channels + tall log</button>}
+ {screen==='aero'&&<button onClick={()=>save(arrange({...prefs,under:undefined},[['channels','packets'],['calls','grants','aircraft'],['aeroDiag','fansDiag','voiceDiag']]))}>All Aero panels</button>}
+ <button onClick={()=>save(arrange(prefs,[['aeroDiag','fansDiag','voiceDiag'],['channels','packets']]))}>Aero diagnostics</button>
+ <button onClick={()=>save({...prefs,under:undefined,lengths:undefined,order:['scope','master']})}>Monitor</button>
+ <button onClick={()=>save({...prefs,under:undefined,lengths:undefined,stacked:false,order:['fft','waterfall','master','packets']})}>Split plots</button>
+ <button onClick={()=>save({...prefs,under:undefined,lengths:undefined,stacked:true,order:['fft','waterfall']})}>Stack plots</button>
+ <button onClick={()=>save({...prefs,under:undefined,lengths:undefined,order:['master']})}>Trackers only</button>
+ <button style={{flexBasis:'100%'}} onClick={()=>save(arrange(prefs,[['waterfall','packets'],...rows.map(row=>row.filter(id=>!['waterfall','packets'].includes(id)))]))}>Waterfall + Packets on top</button></>}
  </div>
  <div className="resize-tip">Drag ⠿ to a side to insert, top or bottom to create a row, or center to swap. Drag borders to resize.</div>
- <small>ROW PLACEMENT</small>
+ <small>COLUMNS PER ROW</small>
+ <div className="resize-tip">Increase to pull columns up from below. Decrease to start a new row. Stacks move together. Narrow screens wrap columns.</div>
+ <div className="row-picker">{columns.map((line,i)=><label key={i}>Row {i+1}
+ <select aria-label={'Columns in row '+(i+1)} value={line.length} onChange={e=>save(setColumns(prefs,rows,i,Number(e.target.value)))}>
+ {Array.from({length:columns.slice(i).flat().length},(_,j)=><option key={j} value={j+1}>{j+1} {j?'columns':'column'}</option>)}
+ </select></label>)}</div>
+ <small>ROW PLACEMENT</small><div className="resize-tip">Choose Under to stack panels in one column. A panel alongside spans the stack. Choose a row to separate them.</div>
  <div className="row-picker">{rows.map((row,i)=>row.map(id=><label key={id}>{names[id]}
- <select aria-label={'Row for '+names[id]} value={i} onChange={e=>{
+ <select aria-label={'Row for '+names[id]} value={prefs.under?.[id]??i} onChange={e=>{
+  if(e.target.value.startsWith('right:')){
+   const anchor=e.target.value.slice(6)
+   const last=order.filter(k=>prefs.under?.[k]===anchor).at(-1)??anchor
+   return save(movePanel(prefs,rows,id,last===id?anchor:last,'right'))
+  }
+  if(order.includes(e.target.value))return save(stackPanel(prefs,rows,id,e.target.value))
   const n=Number(e.target.value)
+  if(n===i){
+   const under={...prefs.under}
+   delete under[id]
+   return save({...prefs,under:Object.keys(under).length?under:undefined})
+  }
   if(rows[n])save(movePanel(prefs,rows,id,rows[n].at(-1),'right'))
   else save(arrange(prefs,[...rows.map(row=>row.filter(k=>k!==id)),[id]]))
  }}>
  {rows.map((_,n)=><option key={n} value={n}>Row {n+1}</option>)}
  <option value={rows.length} disabled={row.length===1&&i===rows.length-1}>New row</option>
+ <optgroup label="Place beside">{order.filter(k=>k!==id&&!prefs.under?.[k]).map(k=><option key={k} value={'right:'+k}>Right of {names[k]}</option>)}</optgroup>
+ <optgroup label="Stack under">{order.filter(k=>k!==id&&!prefs.under?.[k]).map(k=><option key={k} value={k}>Under {names[k]}</option>)}</optgroup>
  </select></label>))}</div>
  <small>VISIBLE PANELS</small>
- {Object.entries(names).map(([id,title])=><label key={id}>
+ {Object.entries(names).filter(([id])=>compatible([id],screen)).map(([id,title])=><label key={id}>
  <input type="checkbox" checked={order.includes(id)} disabled={order.length===1&&order.includes(id)} onChange={()=>toggle(id)}/>
  {id==='scope'?'Spectrum · FFT + waterfall':title}</label>)}
- <small>CONTROLS</small>
+ {screen==='broadband'&&<><small>CONTROLS</small>
  {['station','receiver'].map(id=><label key={id}><input type="checkbox" checked={prefs[id]} onChange={()=>save({...prefs,[id]:!prefs[id]})}/>
- {id==='station'?'Station and drive':'Receiver'}</label>)}
+ {id==='station'?'Station and drive':'Receiver'}</label>)}</>}
  <button className="reset-layout" onClick={()=>save({...prefs,sizes:{}})}>Reset all panel sizes</button>
  <button className="reset-layout" onClick={()=>save(defaults)}>Reset layout</button>
  </div></>

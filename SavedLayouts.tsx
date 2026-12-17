@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react'
-import {recall,snapshot} from './layouts.mjs'
+import {compatible,recall,snapshot} from './layouts.mjs'
 
 const key='inmar.namedLayouts.v1'
 function load(names){
@@ -16,9 +16,9 @@ async function request(body){
  return r.json()
 }
 
-export function useSavedLayouts(names,prefs,save,revision){
+export function useSavedLayouts(names,prefs,save,revision,screen){
  const [store,setStore]=useState({revision:-1,list:[]})
- const list=store.list
+ const list=store.list.filter(row=>compatible(row.layout.order,screen))
  const [retry,refresh]=useState(0)
  const [failed,markFailed]=useState(false)
  const [busy,setBusy]=useState(false)

@@ -1,4 +1,4 @@
-# Release review · v0.28.0-beta.1
+# Release review · v0.28.0-beta.2
 
 This source beta is intended for testing on trusted networks. The dashboard has no login. Do not expose the station directly to the internet.
 
@@ -8,9 +8,9 @@ This source beta is intended for testing on trusted networks. The dashboard has 
 - Included the dashboard source download and license viewer. Added license checks for npm and pinned native dependencies.
 - Included application and selected upstream source in Docker builds, preserved Debian copyright files and added [source export instructions](Licensing.md).
 
-## Candidate review
+## Validation history
 
-- The default Docker image passed isolated HTTP and WebSocket checks with no audio worker, mbelib directory or AMBE wrapper source in the final image. The opted-in image passed the same checks with those components present. The build stage downloads the pinned InmarScope archive for both builds.
+- In beta.1 the default Docker image passed isolated HTTP and WebSocket checks with no audio worker, mbelib directory or AMBE wrapper source in the final image. The opted-in image passed the same checks with those components present. The build stage downloads the pinned InmarScope archive for both builds.
 - A clean macOS source copy passed the basic native build, unit tests and simulated network tests. Reconfiguring the optional build from enabled to disabled in the same directory disabled playback even with a previous executable present.
 - The documentation screenshots use simulated data.
 - The RTL_TCP station received live P channels. Simulated tests covered receiver timeout, reconnect, release, saved settings and return frequency across restarts. No hardware compatibility claim extends beyond the equipment tested.

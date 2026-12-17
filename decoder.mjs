@@ -41,7 +41,7 @@ export function decoder(hz,m,s,offset=0){
         else child.stdin.write(data)
       }
     },
-    snapshot(){return {...m.snapshot(!closed),error,offset}},
+    snapshot(){return {...m.snapshot(!closed),error,offset,workers:workers.size}},
     close(){closed=true;clearTimeout(timer);m.disconnect();for(const child of workers)child.kill()}
   }
 }

@@ -28,7 +28,7 @@ RUN mkdir /pluto && curl -fsSL --retry 3 "https://codeload.github.com/pothosware
 COPY . .
 RUN node tools/check-licenses.mjs /scope /pluto && node browser-assets.mjs
 RUN cmake -DENABLE_VOICE=$ENABLE_VOICE -S . -B build -DCMAKE_BUILD_TYPE=Release -DINMARSCOPE=/scope -DJAERO_LIBRARY=/libs/libjaero_dsp.a \
-    && cmake --build build -j 3 --target analyze spectrum receiver aero fans \
+    && cmake --build build -j 3 --target stdc analyze spectrum receiver aero fans \
     && mkdir -p /optional/app/build /optional/usr/src/InmarScope \
     && if [ "$ENABLE_VOICE" = true ]; then \
          cmake --build build -j 3 --target voice && cp build/voice build/voice.enabled /optional/app/build/ && \
@@ -61,7 +61,7 @@ COPY --from=build /app/node_modules/satellite.js ./node_modules/satellite.js
 COPY --from=build /app/build/ui.js /app/build/ui-source.json ./build/
 COPY LICENSE NOTICE THIRD_PARTY.md ./
 COPY licenses ./licenses
-COPY --from=build /app/build/spectrum /app/build/analyze /app/build/aero /app/build/fans /app/build/receiver ./build/
+COPY --from=build /app/build/stdc /app/build/spectrum /app/build/analyze /app/build/aero /app/build/fans /app/build/receiver ./build/
 COPY *.tsx *.mjs package.json index.html profiles.json ./
 RUN node -e "require('fs').unlinkSync('test.mjs')" && build/receiver --drivers | grep -q plutosdr
 ENV INMAR_PREBUILT_UI=1 INMAR_DATA_DIR=/data INMAR_CONTAINER=1

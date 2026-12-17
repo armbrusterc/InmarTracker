@@ -17,9 +17,19 @@ function Handle({edge,title,limits,commit,preview,phone,groups}){
   if(phone)return {height:Math.max(180,start.height+Math.round(dy/step)*step)}
   const result={}
   if(y!=null){
-   const id=band.ids[band.index]
-   const min=id==='scope'?220:['fft','waterfall'].includes(id)?188:id==='peaks'?136:96
-   Object.assign(result,start.widths,{heights:{...start.heights,[id]:Math.max(min,start.heights[id]+Math.round(dy/step)*step)}})
+   const id=band.panel??band.ids[band.index]
+   const min=k=>k==='scope'?220:['fft','waterfall'].includes(k)?188:k==='peaks'?136:96
+   const heights={...start.heights}
+   const stack=band.stacks?.find(items=>items.includes(id))
+   const next=stack?.[stack.indexOf(id)+1]
+   // Inside a stack, transfer height to the adjacent panel. At its bottom,
+   // move the same edge on each column of this row only.
+   const affected=stack&&!next?band.stacks.map(items=>items.at(-1)):[id]
+   const delta=Math.min(next?heights[next]-min(next):Infinity,
+    Math.max(Math.round(dy/step)*step,...affected.map(k=>min(k)-heights[k])))
+   for(const k of affected)heights[k]+=delta
+   if(next)heights[next]-=delta
+   Object.assign(result,start.widths,{heights})
   }
   if(x!=null)result[band.key]=shift(start.cols,x,dx,limits.cols)
 

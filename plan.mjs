@@ -20,6 +20,7 @@ export function monitor(hz,previous={},traffic,s,heard=[],changed=()=>{},table=[
     const old=previous.channels?.find(c=>c.freq===ch.freq)
     if(old)Object.assign(ch,{rate:ch.rate||old.rate,count:old.count,last:old.last,confirmed:old.confirmed})
   }
+  const diagnostics={tables:0,acars:0,data:0,...previous.diagnostics}
   const fresh=new Set()
   const events=previous.events?.slice(0,100)??[]
   let cTotal=previous.cTotal??0,tTotal=previous.tTotal??0
@@ -32,6 +33,7 @@ export function monitor(hz,previous={},traffic,s,heard=[],changed=()=>{},table=[
     if(line.startsWith('TABLE ')){
       const [source,type,...bytes]=line.slice(6).split(' ').map(Number)
       if(!channels.some(c=>c.freq===source))return
+      diagnostics.tables++
       const added=[]
       const seen=new Set()
       for(const item of advertised(type,bytes)){
@@ -66,6 +68,7 @@ export function monitor(hz,previous={},traffic,s,heard=[],changed=()=>{},table=[
       const [,source,kind,tag,body,address,reg]=line.split(' ')
       if(!channels.some(ch=>ch.freq===Number(source))||body===undefined||!['0','1'].includes(kind))return
       const text=Buffer.from(body,'hex').toString('utf8').replace(/[\x00-\x08\x0e-\x1f]/g,' ')
+      diagnostics[kind==='0'?'acars':'data']++
       traffic?.packet({time:now,freq:Number(source),kind:kind==='0'?'ACARS':'Data',
         ...(kind==='0'?identity(reg,address,text):{}),
         tag:Buffer.from(tag,'hex').toString('ascii'),body:kind==='0'?text:body})
@@ -110,7 +113,7 @@ export function monitor(hz,previous={},traffic,s,heard=[],changed=()=>{},table=[
     return ch
   }
   function snapshot(active,now=Date.now()){
-    return {channels:channels.map(ch=>({...ch,live:active&&fresh.has(ch.freq)&&ch.confirmed&&now-ch.last<12000})),events:events.slice(),lastC:events.find(e=>e.rx),cTotal,tTotal}
+    return {diagnostics:{...diagnostics},channels:channels.map(ch=>({...ch,live:active&&fresh.has(ch.freq)&&ch.confirmed&&now-ch.last<12000})),events:events.slice(),lastC:events.find(e=>e.rx),cTotal,tTotal}
   }
   return {channels,accept,promote,snapshot,disconnect:()=>fresh.clear()}
 }

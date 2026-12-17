@@ -7,6 +7,7 @@ import {Peaks,nominal,peakColor} from './Peaks'
 import {Pips} from './Pips'
 import {Station} from './Station'
 import {Receiver} from './Receiver'
+import {SafetyNet} from './SafetyNet'
 import {binHz,fftSize,xtrRate} from './tuning.mjs'
 import {Traffic} from './Traffic'
 import {covered} from './traffic.mjs'
@@ -74,6 +75,35 @@ function CMarker({t,source}){
  const {controls}=usePacketFilter()
  return <button {...controls(t.id,t.rx)}>{t.id}←{source.name}</button>
 }
+import {AeroHeader,AeroDiagnostics} from './AeroDiagnostics'
+function DecoderStatus({s,tracks}){
+ const [snapshot,update]=useState(null)
+ useEffect(()=>{
+  const controller=new AbortController()
+  let timer
+  async function read(){
+   try{
+    const response=await fetch('/safetynet/stats',{signal:controller.signal})
+    if(!response.ok)throw Error()
+    update(await response.json())
+   }catch{if(!controller.signal.aborted)update({error:'Unavailable'})}
+   finally{if(!controller.signal.aborted)timer=setTimeout(read,4000)}
+  }
+  read()
+  return ()=>{controller.abort();clearTimeout(timer)}
+ },[s.hz,s.profile])
+ const channels=s.aero?.channels??[]
+ const locked=snapshot?.last&&Date.now()-snapshot.last<22000
+ const status=!snapshot?'Connecting':snapshot.error||(!snapshot.available?'Unavailable':!snapshot.frequency?'No preset':!snapshot.inBand?'Outside RX':!s.active?'Idle':locked?'Synchronized':'Searching')
+ return <section className="decoder-summary" aria-label="Decoder status">
+ <div><small>Receiver</small><b>{s.rate/1e6} MS/s</b> · {tracks} signal tracks</div>
+ <div><small>Aero</small><b>{channels.filter(c=>c.live).length} live P</b> · {channels.reduce((n,c)=>n+(c.count||0),0)} valid units</div>
+ <div><small>Assignments</small><b>{s.aero?.cTotal??0} C</b> · {s.aero?.tTotal??0} T</div>
+ <div><small>STD-C</small><b>{status}</b> · {snapshot?.frames??0} frames · {snapshot?.packets??0} packets</div>
+ <div><small>SafetyNET</small><b>{snapshot?.count??0} broadcasts</b></div>
+ </section>
+}
+
 function App(){
  const [focus,highlight]=useState<number|null>(null)
  const [s,set]=useState<any>({drive:{},hz:1545500000,rate:xtrRate,gain:190}),[err,error]=useState('')
@@ -164,11 +194,34 @@ function App(){
    .map(u=>({...u,name:u.id,nominal:nominal(u.freq,s.aero?.offset)}))
  const items=[...manual,...automatic]
  const bin=e=>Math.min(size-1,Math.max(0,Math.floor((e.clientX-e.currentTarget.getBoundingClientRect().left)/e.currentTarget.clientWidth*size)))
- return <Workspace>
- <header><h1><b>◉</b> InmarTracker <span className="mission">SATCOM MONITOR</span> <small> {s.version}</small></h1><a className="license" href="/licenses" target="_blank" rel="noopener">GPLv3 · Source</a><PanelPicker revision={s.layoutRevision}/><code>{new Date().toISOString().slice(11,19)} UTC　 <em className="rx-state" data-live={s.status==='Receiving'}>{s.retryAt?s.status.split(' · ')[0]+' · retry '+new Date(s.retryAt).toISOString().slice(11,19)+' UTC':s.status}</em></code></header>
+ const [screen,show]=useState(()=>{
+   try{return sessionStorage.getItem('inmar.screen')==='aero'?'aero':sessionStorage.getItem('inmar.screen')==='safetynet'?'safetynet':'broadband'}
+   catch{return 'broadband'}
+ })
+ const safetyNet=screen==='safetynet'
+ const broadband=screen==='broadband'
+ const change=id=>{
+   show(id)
+   try{sessionStorage.setItem('inmar.screen',id)}catch{}
+ }
+ return <Workspace screen={screen}>
+ <header><h1><b>◉</b> InmarTracker <span className="mission">SATCOM MONITOR</span> <small> {s.version}</small></h1>
+ <nav className="screen-nav" aria-label="Workspace">{['Broadband','Aero','STD-C'].map(name=>{
+   // Keep the original storage key so existing SafetyNET layouts survive the rename.
+   const id=name==='STD-C'?'safetynet':name.toLowerCase()
+   return <button key={id} type="button" aria-current={screen===id?'page':undefined} onClick={()=>change(id)}>{name}</button>
+ })}</nav>
+ <PanelPicker key={screen} revision={s.layoutRevision}/>
+ <code className="station-status">{(s.hz/1e6).toFixed(3)} MHz · <em className="rx-state" data-live={s.status==='Receiving'}>{s.retryAt?s.status.split(' · ')[0]+' · retry '+new Date(s.retryAt).toISOString().slice(11,19)+' UTC':s.status}</em> · {new Date().toISOString().slice(11,19)} UTC</code>
+ <a className="license" href="/licenses" target="_blank" rel="noopener">GPLv3 · Source</a></header>
+ <div className="aero-screen" hidden={safetyNet}>
+ <div className="aero-screen" hidden={!broadband}>
  {s.site&&<Station s={s} send={send}/>}
  {s.device&&<Receiver key={[s.device,s.hz,s.gain,s.rate,s.bw,s.ppm,s.selector,s.agc,s.active].join('/')} s={s} send={send}/>}
+ {broadband&&<DecoderStatus s={s} tracks={items.length}/>}
+ </div>
  {err&&<p>{err}</p>}
+ {screen==='aero'&&<AeroHeader s={s} send={send}/>}
  <PacketFilter profile={s.profile}><Dashboard>
  {['scope','fft','waterfall'].map(id=>
  <Panel key={id} id={id}><nav><Grip id={id}/><PaneTitle id={id}/>{id!=='waterfall'&&<small><span>dB ABOVE MEDIAN</span></small>}<code ref={el=>{cursors.current[id]=el}}>{cursorHint}</code></nav>
@@ -191,10 +244,13 @@ function App(){
  )}
  <Aircraft key={s.profile} s={s} send={send}/>
  <Master s={s} manual={manual} highlight={highlight}/>
+ <AeroDiagnostics s={s}/>
  <Channels a={s.aero} s={s} focus={focus} highlight={highlight}/>
  <Traffic key={s.profile} s={s} send={send}/>
  <Peaks s={s} items={items} send={send} remove={id=>edit({action:'remove',id})}/>
  </Dashboard></PacketFilter>
+ </div>
+ {safetyNet&&<SafetyNet s={s} send={send} err={err}/>}
  </Workspace>
 }
 createRoot(document.querySelector('main')!).render(<App/>)

@@ -21,3 +21,4 @@ flight-cache.jsonl*
 flight-provider.json*
 flight-admin.txt*
 receiver-settings.json*
+terminal-registry.sqlite*

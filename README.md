@@ -1,8 +1,8 @@
 # InmarTracker
 
-**v0.28.0-beta.1** · Source beta for testing on a trusted network. The dashboard has no login and can control connected equipment. Keep it off the public internet.
+**v0.28.0-beta.2** · Source beta for testing on a trusted network. The dashboard has no login and can control connected equipment. Keep it off the public internet.
 
-InmarTracker is a receive-only L-band monitoring console for Classic Inmarsat AERO. A station computer runs the radio and decoders. A browser shows the spectrum, waterfall, channel assignments, decoded messages and aircraft history. Multiple viewers can share the same receiver, trackers and saved layouts.
+InmarTracker is a receive-only L-band monitoring console for Classic Inmarsat AERO and Inmarsat-C (STD-C). A station computer runs the radio and decoders. A browser shows the spectrum, waterfall, channel assignments, decoded messages, aircraft history, STD-C network traffic and SafetyNET broadcasts. Multiple viewers can share the same receiver, trackers and saved layouts.
 
 **[Start here](docs/Quick-Start.md)** · [Receiver choices](docs/Hardware-Requirements.md) · [Troubleshooting](docs/Troubleshooting.md) · [Release history](CHANGELOG.md)
 
