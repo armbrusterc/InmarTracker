@@ -32,6 +32,8 @@ The importer omits API keys and the setup code. Configure them in the new instan
 
 ## Build and start
 
+The container is named `inmartracker` by default. Use `docker logs -f inmartracker` to follow its logs. To avoid a name conflict, set `INMAR_CONTAINER_NAME=inmartracker-west` in the local `.env` file before starting Compose. Each additional station also needs its own Compose project and a free host address or port. When upgrading, keep the same project name so Compose reuses the existing station volume.
+
 ```sh
 docker compose up -d --build --wait
 docker compose ps

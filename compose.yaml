@@ -1,5 +1,6 @@
 services:
   inmartracker:
+    container_name: ${INMAR_CONTAINER_NAME:-inmartracker}
     build:
       context: .
       args:
