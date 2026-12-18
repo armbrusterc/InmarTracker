@@ -6,8 +6,10 @@ services:
         ENABLE_VOICE: "${ENABLE_VOICE:-false}"
     init: true
     restart: unless-stopped
+    environment:
+      INMAR_BIND_IP: "${INMAR_BIND_IP:-127.0.0.1}"
     ports:
-      - "127.0.0.1:8787:8787"
+      - "${INMAR_BIND_IP:-127.0.0.1}:8787:8787"
     volumes:
       - station:/data
     cap_drop: [ALL]

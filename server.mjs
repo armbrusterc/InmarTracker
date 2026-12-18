@@ -386,18 +386,29 @@ async function stream(signal,log){
 }
 const container=process.env.INMAR_CONTAINER==='1'
 function serve(address,ready){
+ const bind=container?process.env.INMAR_BIND_IP||'127.0.0.1':'127.0.0.1'
+ const wildcard=bind==='0.0.0.0'
  const hosts=new Set([address+':'+port])
  if(container){
    hosts.add('localhost:'+port)
    const lan=process.env.INMAR_LAN_IP
+   if(!wildcard&&bind!=='127.0.0.1')throw Error('INMAR_BIND_IP must be 127.0.0.1 or 0.0.0.0')
+   if(wildcard){
+     if(lan)throw Error('Remove compose.lan.yaml when using INMAR_BIND_IP=0.0.0.0')
+     console.warn('Dashboard published on all IPv4 interfaces. Restrict access to trusted clients.')
+   }
    if(lan){
      if(!privateIP(lan))throw Error('Expected a private IPv4 address in INMAR_LAN_IP')
      hosts.add(lan+':'+port)
    }
  }
+ // Docker forwards the request to a container address. Check the browser's
+ // literal LAN host and port, never arbitrary DNS names or forwarded headers.
+ const allowedHost=host=>hosts.has(host)||(wildcard&&typeof host==='string'&&
+   host.endsWith(':'+port)&&privateIP(host.slice(0,host.lastIndexOf(':'))))
  const server=http.createServer(async(req,res)=>{
    const host=req.headers.host,origin='http://'+host
-   if(!hosts.has(host)){res.writeHead(403).end();return}
+   if(!allowedHost(host)){res.writeHead(403).end();return}
    if(req.method==='GET'&&['/stdc','/safetynet','/safetynet/stats'].includes(req.url)){
      const native={...stdcChannel(settings),...stdc?.info}
      const body=req.url==='/safetynet/stats'?{...native,count:safetyNet.count()}:{...safetyNet.snapshot(),native,...(req.url==='/stdc'&&{monitor:stdcMonitor().snapshot()})}
@@ -602,7 +613,7 @@ function serve(address,ready){
    }catch(e){res.writeHead(409).end(e.message)}
  })
  server.on('upgrade',(req,socket,head)=>{
-   if(!hosts.has(req.headers.host)||req.headers.origin!=='http://'+req.headers.host)return socket.destroy()
+   if(!allowedHost(req.headers.host)||req.headers.origin!=='http://'+req.headers.host)return socket.destroy()
    if(req.url.startsWith('/voice?'))return listen(req,socket,head,settings.hz,air.tracks,status==='Receiving',settings)
    wss.handleUpgrade(req,socket,head,()=>state())
  })

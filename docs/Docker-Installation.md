@@ -68,7 +68,19 @@ This does not configure SatDump or retune either receiver.
 
 ## LAN and receiver connectivity
 
-For tablet access on a trusted LAN, add the following to the ignored `.env`
+Docker publishes **localhost only** by default. To reach the dashboard from a tablet or another computer, choose one of the following options in the ignored `.env` file beside `compose.yaml`. Preserve unrelated settings. These options affect the web dashboard only. Configure the [RTL_TCP receiver](SDR-Configuration.md) separately.
+
+**All IPv4 interfaces** works when the Docker host changes addresses. Use the base Compose file without `compose.lan.yaml`. Remove the fixed-address `INMAR_LAN_IP` setting and remove `compose.lan.yaml` from `COMPOSE_FILE` if switching from the option below.
+
+```dotenv
+INMAR_BIND_IP=0.0.0.0
+```
+
+Run `docker compose up -d --build --wait` and check `docker compose ps` for `0.0.0.0:8787->8787/tcp`. Browse to the Docker host's current private IPv4 address, for example `http://192.168.1.50:8787`. Localhost still works on the host. The dashboard accepts localhost and literal private IPv4 addresses in 10/8, 172.16/12 and 192.168/16 on port 8787. Use the actual address in your browser, never `0.0.0.0`.
+
+**Access is unauthenticated.** Wildcard publishing includes public, VPN and guest-facing interfaces if present. Browser host checks do not restrict which clients can connect. Limit access to trusted clients with network or firewall rules. To restore localhost-only access, remove `INMAR_BIND_IP` and recreate the service with the base Compose file.
+
+**One private IPv4 address** keeps publication limited to loopback and the specified interface. Leave `INMAR_BIND_IP` unset. Add the following to the ignored `.env`
 file next to compose.yaml, substituting the host's private IPv4 address.
 Windows users should set `COMPOSE_FILE=compose.yaml;compose.lan.yaml` instead.
 
@@ -82,8 +94,8 @@ specified address are published. Docker ignores the native `lan-ip.txt`.
 Anyone with access can operate the receiver and drive. Keep this port private.
 For local-only access remove both lines and recreate the service.
 The drive may report the Docker host as a rotctl client. InmarTracker recognizes
-the configured private LAN address and shows a warning during pointing review.
-An address alone cannot distinguish applications on the same computer. Close
+the configured private LAN address in fixed-address mode and shows a warning during pointing review.
+Wildcard mode does not mark any LAN address as local for drive control. Use the fixed-address option if the drive reports the Docker host as a conflicting client. An address alone cannot distinguish applications on the same computer. Close
 other control sessions before confirming a move. Other client addresses,
 unknown connection status and drive interlocks hold pointing.
 

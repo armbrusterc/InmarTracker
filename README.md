@@ -19,7 +19,7 @@ InmarTracker is a receive-only L-band monitoring console for Classic Inmarsat AE
 | Direct USB on Ubuntu or Debian | [Native build](docs/Native-Installation.md) or [Linux device mapping](docs/Docker-Installation.md#linux-usb). |
 | No radio yet | Run the [quick start](docs/Quick-Start.md) through the dashboard check. No account, rotator or API credential is required. |
 
-**Use a trusted network.** The default Docker port is local to the host. LAN viewers can see station details, control a shared receiver and operate an enabled drive. Keep the dashboard and receiver services off the public internet. Check local reception and data sharing rules before use.
+**Use a trusted network.** Docker defaults to localhost. See [LAN access](docs/Docker-Installation.md#lan-and-receiver-connectivity) to publish on one private address or all IPv4 interfaces. LAN viewers can see station details, control a shared receiver and operate an enabled drive. Keep the dashboard and receiver services off the public internet. Check local reception and data sharing rules before use.
 
 ## Operator guides
 

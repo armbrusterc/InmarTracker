@@ -5,8 +5,12 @@ set -euo pipefail
 fail(){ echo "$*" >&2; exit 1; }
 [[ -d /run/systemd/system ]] || fail "A Linux host running systemd is required."
 host=${1:-}
-[[ $host =~ ^[0-9]+(\.[0-9]+){3}$ && $host != 0.0.0.0 ]] || fail "Supply the receiver's LAN IPv4 address."
-ip -4 -o address show | awk '{split($4,a,"/");print a[1]}' | grep -Fx "$host" >/dev/null || fail "Address is not assigned to this host."
+if [[ $host == 0.0.0.0 ]]; then
+ echo "RTL_TCP will listen on all IPv4 interfaces without authentication. Restrict access to trusted clients." >&2
+else
+ [[ $host =~ ^[0-9]+(\.[0-9]+){3}$ ]] || fail "Supply the receiver's LAN IPv4 address or 0.0.0.0."
+ ip -4 -o address show | awk '{split($4,a,"/");print a[1]}' | grep -Fx "$host" >/dev/null || fail "Address is not assigned to this host."
+fi
 user=$(id -un)
 [[ $user =~ ^[a-zA-Z_][a-zA-Z0-9_.-]*$ && $EUID != 0 ]] || fail "Run as your normal SDR user without sudo. The installer requests sudo when needed."
 bin=$(command -v rtl_tcp) || fail "Install rtl_tcp first (Debian/Ubuntu package rtl-sdr)."

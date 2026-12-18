@@ -37,10 +37,12 @@ Changing receivers can change the preset center. Recheck the active profile and 
 
 ## Start RTL_TCP at boot on Linux
 
-On a systemd receiver with a stable LAN address, run [the installer](../tools/install-rtl-tcp.sh) as the normal user who can open the dongle. It requests sudo to install the service. Replace the example address with the receiver's own IPv4 address.
+On a systemd receiver, run [the installer](../tools/install-rtl-tcp.sh) as the normal user who can open the dongle. It requests sudo to install the service. Replace the example address with the receiver's own IPv4 address.
 
 ```sh
 bash tools/install-rtl-tcp.sh 192.168.1.50
 ```
+
+For a receiver whose address changes, use `bash tools/install-rtl-tcp.sh 0.0.0.0` to listen on all IPv4 interfaces. RTL_TCP has no authentication, so restrict access to trusted clients. In the dashboard, enter the receiver’s resolvable hostname or current LAN address. If the managed service is already running, apply a new bind address with `sudo systemctl restart inmartracker-rtl-tcp`.
 
 The service uses TCP port 1234, 2.4 MS/s and 1545.5 MHz until the client applies its settings. An existing listener stays up until reboot. To take over sooner, stop the manual process and run `sudo systemctl start inmartracker-rtl-tcp`. Check with `systemctl status inmartracker-rtl-tcp` or `journalctl -u inmartracker-rtl-tcp -n 30`. Use **RTL_TCP** and **Start RX** in the web app. The host keeps the dongle open even after **Release RX**. To free it for another program and disable boot startup, run `sudo systemctl disable --now inmartracker-rtl-tcp`. Keep unauthenticated RTL_TCP on a trusted LAN.
