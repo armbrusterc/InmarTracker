@@ -1,5 +1,7 @@
 # Native installation
 
+**Fresh install** · [Windows PowerShell](Install.md#windows-native) · [macOS Terminal](Install.md#macos-native) · [Linux Terminal](Install.md#linux-native)
+
 Use native mode for a local USB radio or to build individual workers. **The basic build provides the spectrum, signal analyzer and built-in STD-C worker.** RTL_TCP and XTR1 work without SoapySDR. The P-channel decoder, audio and FANS require additional libraries. For the shortest route from network radio to decoded messages use [Docker](Docker-Installation.md).
 
 ## Prepare the host
@@ -33,6 +35,7 @@ The network tests use simulated loopback sources and a disposable server. Option
 | Target | Enables | Additional dependency |
 | --- | --- | --- |
 | spectrum, analyze | FFT, waterfall and peak analysis | None |
+| stdc | STD-C network monitoring and SafetyNET | None |
 | receiver | Local radios and network Pluto | SoapySDR development package and matching runtime module |
 | aero | P-channel decoding and assignments | InmarScope headers and JAERO DSP |
 | voice | Assigned-channel audio | aero dependencies and mbelib in the same library directory |
@@ -40,7 +43,11 @@ The network tests use simulated loopback sources and a disposable server. Option
 
 ## Optional decoder build
 
-The following POSIX example uses the same InmarScope source revision as the [Dockerfile](../Dockerfile). Run from the project root after building the basic tools. A sibling directory keeps third-party source out of this checkout. Use a new directory if that path is occupied.
+Stop the native server with Ctrl+C first. Pick one block below. Each uses the same InmarScope source revision as the [Dockerfile](../Dockerfile). Run from the project root after building the basic tools. A sibling directory keeps third-party source out of this checkout. Use a new directory if that path is occupied.
+
+**macOS and Linux Terminal**
+
+Open a new terminal and run `cd "$HOME/InmarTracker"` if you used the quick install.
 
 ```sh
 git clone https://github.com/SarahRoseLives/InmarScope.git ../InmarScope
@@ -51,6 +58,33 @@ cmake --build build/dsp --config Release
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DINMARSCOPE="$SCOPE" -DJAERO_LIBRARY="$PWD/build/dsp/libjaero_dsp.a"
 cmake --build build --config Release --target aero
 node test.mjs
+```
+
+**Windows Developer PowerShell (experimental)**
+
+Use the same Visual Studio installation as the basic build. If the DSP library fails to compile on your toolchain, use [Docker with a network receiver](Install.md#windows-docker) for AERO.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    Set-Location "$HOME/InmarTracker"
+    if (Test-Path ../InmarScope) { throw 'Choose an unused folder for InmarScope.' }
+    git clone https://github.com/SarahRoseLives/InmarScope.git ../InmarScope
+    if ($LASTEXITCODE) { throw 'Download failed.' }
+    git -C ../InmarScope checkout --detach ea3602e92ba35a061140456013d60d436a40bd33
+    if ($LASTEXITCODE) { throw 'Could not select the required revision.' }
+    $scopePath = (Resolve-Path ../InmarScope).Path
+    cmake -S tools/dsp -B build/dsp -A x64 "-DINMARSCOPE=$scopePath"
+    if ($LASTEXITCODE) { throw 'DSP configuration failed.' }
+    cmake --build build/dsp --config Release
+    if ($LASTEXITCODE) { throw 'DSP build failed.' }
+    $library = (Resolve-Path build/dsp/Release/jaero_dsp.lib).Path
+    cmake -S . -B build -A x64 "-DINMARSCOPE=$scopePath" "-DJAERO_LIBRARY=$library"
+    if ($LASTEXITCODE) { throw 'AERO configuration failed.' }
+    cmake --build build --config Release --target aero
+    if ($LASTEXITCODE) { throw 'AERO build failed.' }
+    node test.mjs
+}
 ```
 
 Optional voice support is off by default. To enable it, add `-DENABLE_VOICE=ON` to both CMake configure commands above and change `--target aero` to `--target aero voice`. To disable it in an existing build, repeat the original steps with `-DENABLE_VOICE=OFF` on both configure commands. Restart the server after rebuilding. Follow all applicable laws if you use this feature.

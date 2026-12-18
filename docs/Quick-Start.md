@@ -1,5 +1,7 @@
 # First start with a network receiver
 
+**New here?** [Copy the commands for your computer](Install.md). If the dashboard is open, skip to [station setup](#configure-your-station).
+
 Allow about ten minutes for configuration if Docker and your RTL_TCP service are ready. The initial image download and compilation can take longer. Use [the hardware guide](Hardware-Requirements.md) to choose a different input. **XTR1 users and existing installations** should follow [the import instructions](Docker-Installation.md#before-the-first-start) before creating the station volume.
 
 1. Obtain the source archive from the repository and extract it, or copy the repository's clone URL and run `git clone <clone-url> InmarTracker` with the actual URL. Open a terminal in the directory containing `compose.yaml`. On Windows use PowerShell with Docker Desktop in Linux container mode. On macOS start Docker Desktop. On Ubuntu or Debian start Docker Engine with the Compose plugin.
@@ -12,6 +14,8 @@ Allow about ten minutes for configuration if Docker and your RTL_TCP service are
    ```
 
 3. Look for **healthy** and open [the dashboard](http://127.0.0.1:8787) on the station computer. **Idle** is expected. You can stop here to explore without a receiver.
+
+## Configure your station
 
 ![Simulated first start with numbered station form, receiver controls and Start RX button](images/setup.png)
 

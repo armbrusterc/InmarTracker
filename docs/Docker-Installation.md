@@ -1,5 +1,7 @@
 # Docker installation
 
+**Fresh install** · [Windows PowerShell](Install.md#windows-docker) · [macOS Terminal](Install.md#macos-docker) · [Linux Terminal](Install.md#linux-docker) · [Update Docker](Install.md#update-docker)
+
 Docker is the shortest path to the complete decoder set. Start Docker Desktop in Linux container mode on Windows or macOS, or install Docker Engine and Compose v2 on Ubuntu or Debian. Open a shell in the source directory. Run `docker compose version` and `docker info` before building. Use [the native path](Native-Installation.md) if your radio requires local USB access on Docker Desktop.
 
 ## Before the first start
