@@ -1,5 +1,18 @@
 # InmarTracker releases
 
+## 0.28.0-beta.3 · Source beta
+
+### What's new
+
+- Docker now names the container `inmartracker`. Set `INMAR_CONTAINER_NAME` to choose a different name.
+- Set `INMAR_BIND_IP=0.0.0.0` in `.env` to publish the dashboard on all IPv4 interfaces. Localhost remains the default. The existing fixed LAN address option is still available.
+- The Linux RTL_TCP service installer now accepts `0.0.0.0` for receivers whose address changes. This setting is separate from the dashboard binding.
+- New copy-and-paste instructions cover Docker and native installation on Windows, macOS, Ubuntu and Debian.
+
+### Upgrading
+
+Back up your station first. Keep the same Compose project name and volume to reuse your settings. Rebuilding interrupts reception and can clear in-memory messages. For wildcard access, remove the fixed-address Compose override and its `INMAR_LAN_IP` setting. The dashboard has no login and can operate connected equipment. Restrict access to trusted clients.
+
 ## 0.28.0-beta.2 · Source beta
 
 - Receive Inmarsat-C directly from the SDR with the native STD-C decoder. Inspect network signalling, decode supported SafetyNET broadcasts and view addressed areas. No SatDump installation is required.

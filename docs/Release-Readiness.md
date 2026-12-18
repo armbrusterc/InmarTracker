@@ -1,4 +1,4 @@
-# Release review · v0.28.0-beta.2
+# Release review · v0.28.0-beta.3
 
 This source beta is intended for testing on trusted networks. The dashboard has no login. Do not expose the station directly to the internet.
 
