@@ -10,8 +10,9 @@ function checked(data){
  for(const v of data){a+=v;b+=a}
  return Buffer.from([...data,-a-b,b])
 }
-function egc(seq,text,type=0xb0,more=false){
- return checked([type,12+text.length,0x31,32+(more?128:0),0,7,seq,0,0x31,4,0,0,...Buffer.from(text)])
+function egc(seq,text,type=0xb0,more=false,les=44,code=0x31,area=[4]){
+ const header=checked([type,11+area.length+text.length,code,32+(more?128:0),0,7,seq,0,les,...area])
+ return checked([...header,...Buffer.from(text)])
 }
 function frame(n,...packets){
  const data=Buffer.alloc(640)
@@ -40,6 +41,29 @@ parse(frame(131,wrap(0xbe,packet.subarray(10,-2))))
 assert.equal(box.snapshot()[0].count,2)
 assert.equal(stdcChannel({profile:33278,hz:1545500000,rate:2400000}).inBand,false)
 assert.equal(stdcChannel({profile:33278,hz:1537800000,rate:2400000}).inBand,true)
+
+// Production logged 32- and 187-byte coastal B1/B2 packets with equal
+// sequence numbers. Reproduce that shape with synthetic text and checksums.
+const coastal=safetyNetInbox()
+const receive=stdcParser(coastal.accept)
+const segment=(type,seq,more,text,les=44)=>egc(seq,text,type,more,les,0x13,[4,0xc1,0x45])
+const prefix='COASTAL TEST    ',middle='A'.repeat(171)
+const first=segment(0xb1,1,true,prefix),second=segment(0xb2,1,true,middle)
+assert.deepEqual([first.length,second.length],[32,187])
+assert.notDeepEqual(first.subarray(12,14),second.subarray(12,14))
+receive(frame(200,first,second))
+assert.equal(coastal.count(),0)
+receive(frame(201,segment(0xb1,2,false,'END'),segment(0xb2,2,false,'')))
+const [message]=coastal.snapshot()
+assert.equal(message.body,prefix+middle+'END')
+assert.equal(message.region.label,'NAVAREA / METAREA IV · Coastal A')
+assert.equal(message.address,'2C04C145')
+receive(frame(202,segment(0xb1,1,false,prefix),segment(0xb2,1,false,'WRONG LES',45)))
+assert.equal(coastal.count(),1)
+receive(frame(203,segment(0xb2,2,false,'WRONG PAIR')))
+assert.equal(coastal.count(),1)
+receive(frame(204,egc(0,'INVALID START')))
+assert.equal(coastal.count(),1)
 
 // Encode a known public text frame and synthesize BPSK with a frequency error.
 const binary=process.platform==='win32'?'build/Release/stdc.exe':'build/stdc'
@@ -90,8 +114,7 @@ const service=egc(1,'TEST')
 service[2]=2
 const format=egc(1,'TEST')
 format[7]=7
-const badAddress=egc(1,'TEST')
-badAddress[8]=0
+const badAddress=checked([0xb0,11,0x31,32,0,7,1,0,44,4,0])
 const fix=p=>checked([...p.subarray(0,-2)])
 const damagedPacket=Buffer.from(packet)
 damagedPacket[12]^=1

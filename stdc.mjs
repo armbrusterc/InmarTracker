@@ -28,21 +28,24 @@ export function stdcParser(accept,monitor=monitorStdc(),frequency){
   const code=p[2],size=addressLength(code)
   if(!size)return reason('unsupported','Unsupported service')
   if(p[7]!==0)return reason('presentation','Unsupported format')
-  if(p.length<8+size||p[8]!==code)return reason('address','Address mismatch')
-  const address=p.subarray(8,8+size),sequence=p.readUInt16BE(4),priority=p[3]>>5&3
-  const key=[sequence,priority,address.toString('hex')].join(':')
+  // SDM vol. 4 §3.10: LES ID, C3 address, two EGC checksum bytes.
+  // Only the LES and C3 are stable across the packets of a message.
+  const end=8+size
+  if(p.length<end)return reason('address','Truncated EGC address or checksum')
+  const envelope=p.subarray(8,end),sequence=p.readUInt16BE(4),priority=p[3]>>5&3
+  const key=[code,sequence,priority,p[3]&31,envelope.subarray(0,-2).toString('hex')].join(':')
   const seq=p[6],type=p[0]
   let current=partial.get(key)
-  const text=Array.from(p.subarray(8+size),b=>String.fromCharCode(b&127)).join('').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,' ')
+  const text=Array.from(p.subarray(end),b=>String.fromCharCode(b&127)).join('').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,' ')
   if(current&&current.seq===seq&&current.type===type&&current.last===text)return reason('duplicates','Repeated fragment')
   if(current){
    const paired=current.type===0xb1
-   if(paired?type!==0xb2||!(seq===current.seq||seq===current.seq+1):type===0xb2||seq!==current.seq+1){
+   if(paired?type!==0xb2||seq!==current.seq:type===0xb2||seq!==current.seq+1){
     partial.delete(key)
     c.incomplete++;current=null
    }
   }
-  if(!current&&(seq>1||type===0xb2))return reason('orphan','Missing start')
+  if(!current&&(seq!==1||type===0xb2))return reason('orphan','Missing start')
   const body=(current?.body??'')+text
   if(body.length>8192){partial.delete(key);return reason('rejected','Too long')}
   if(type===0xb1||p[3]&128){
@@ -52,7 +55,7 @@ export function stdcParser(accept,monitor=monitorStdc(),frequency){
   }
   partial.delete(key)
   const accepted=accept({pkt_name:'EGC Message',descriptor:{type:0x32},continuation:false,presentation:0,
-   service_code_b:code,address_raw:[...address],priority_b:priority,message_sequence_number:sequence,
+   service_code_b:code,address_raw:[...envelope],priority_b:priority,message_sequence_number:sequence,
    repetition_number:p[3]&31,message:body})
   return accepted===false?reason('rejected','Text rejected'):reason('accepted','Inbox accepted')
  }

@@ -4,7 +4,7 @@ import {createSocket} from 'node:dgram'
 import {safetyNetArea} from './safetynet-geo.mjs'
 
 // Public-area SafetyNET service codes. The wire code uses the written C2
-// digits as hex; the lengths here are for the on-air, not the API, address.
+// digits as hex. The raw envelope includes LES ID, C3 and EGC checksum.
 const services=new Map([
   [0x04,['Area warning','Rectangular area',7]],
   [0x13,['Coastal warning','Coastal area',6]],
@@ -31,7 +31,7 @@ export function safetyNetMessage(p){
     typeof p.message!=='string'||!p.message.trim()||p.message.length>8192||
     /[^\x09\x0a\x0d\x20-\x7e]/.test(p.message))return
  const station=p.source?.station_id
- return {service:spec[0],area:spec[1],address:Buffer.from(address).toString('hex').toUpperCase(),
+ return {service:spec[0],area:spec[1],address:Buffer.from(address.slice(0,-2)).toString('hex').toUpperCase(),
    code:p.service_code_b.toString(16).padStart(2,'0').toUpperCase(),priority:priorities[p.priority_b],
    sequence:p.message_sequence_number,region:safetyNetArea(p.service_code_b,address),body:p.message.replace(/\r\n?/g,'\n'),
    station:typeof station==='string'&&/^[a-zA-Z0-9_.:-]{1,48}$/.test(station)?station:''}
@@ -44,8 +44,7 @@ export function safetyNetInbox(channel='Inmarsat-C',now=Date.now){
    if(!message)return false
    const {station,...display}=message
    const at=now()
-   // The decoder does not identify the originating LES. Keep this fallback
-   // receiver/channel-specific and bounded; do not treat sequence as a global ID.
+   // Address includes the originating LES and C3, excluding per-packet checksums.
    const key=createHash('sha256').update(JSON.stringify([
      channel,station,display.code,display.address,display.sequence,display.priority,display.body
    ])).digest('hex')

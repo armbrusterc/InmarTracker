@@ -11,7 +11,8 @@ const fixture={pkt_name:'EGC Message',descriptor:{type:0x32},continuation:false,
 assert.equal(safetyNetMessage(fixture).area,'NAVAREA / METAREA')
 assert.match(safetyNetMessage(fixture).body,/ONLY\n<test/)
 assert.deepEqual(safetyNetMessage(fixture).region,{kind:'named',label:'NAVAREA / METAREA IV'})
-assert.equal(safetyNetArea(0x31,[0,4,0,0]),null)
+assert.deepEqual(safetyNetArea(0x31,[0,4,0,0]),{kind:'named',label:'NAVAREA / METAREA IV'})
+assert.equal(safetyNetArea(0x31,[0,4,0]),null)
 assert.equal(safetyNetArea(0x31,[0x31,22,0,0]),null)
 assert.deepEqual(safetyNetArea(0x13,[0x13,4,0xc1,0xc5,0,0]),
  {kind:'named',label:'NAVAREA / METAREA IV · Coastal A',subject:'Meteorological forecasts'})
@@ -51,7 +52,7 @@ const inbox=safetyNetInbox('Synthetic receiver',()=>now)
 assert.equal(inbox.accept(rejects[0]),false)
 inbox.accept(fixture)
 now++
-inbox.accept({...fixture,repetition_number:1})
+inbox.accept({...fixture,repetition_number:1,address_raw:[0x31,4,22,99]})
 assert.equal(inbox.snapshot()[0].count,2)
 assert.equal(inbox.snapshot()[0].firstSeen,1000)
 assert.equal(inbox.snapshot()[0].lastSeen,1001)

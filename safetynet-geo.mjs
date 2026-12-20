@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Bit fields: Inmarsat C SDM CD004, vol. 4 ch. 3 §3.10.1.7. SatDump's
-// address envelope is wider than C3; see xng's STDC notes for the C2 prefix.
+// Bit fields: Inmarsat C SDM CD004, vol. 4 ch. 3 §3.10.1.7. The raw envelope
+// contains one LES identifier before C3 and two checksum bytes after it.
 // The SDM specifies rectangular extents in degrees and circular radius in NM.
 const roman=['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','XXI']
 const coastalSubjects={A:'Navigational warnings',L:'Other navigational warnings',B:'Meteorological warnings',E:'Meteorological forecasts'}
@@ -8,8 +8,8 @@ const rectangle=new Set([0x04,0x34])
 const circle=new Set([0x14,0x24,0x44])
 
 export function safetyNetArea(code,address){
- if(address[0]!==code)return null
- const [a,b,c,d]=address.slice(1)
+ if(address.length!==(code&15)+3)return null
+ const [a,b,c,d]=address.slice(1,-2)
  if(code===0x31||code===0x13){
    if(!roman[a])return null
    const label='NAVAREA / METAREA '+roman[a]
