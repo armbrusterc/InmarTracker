@@ -1,4 +1,4 @@
-# Release review · v0.28.0-beta.3
+# Release review · v0.28.0-beta.4
 
 This source beta is intended for testing on trusted networks. The dashboard has no login. Do not expose the station directly to the internet.
 
@@ -24,7 +24,7 @@ This source beta is intended for testing on trusted networks. The dashboard has 
 
 ## Validation scope
 
-| Path | Evidence for this version |
+| Path | Validation history across betas |
 | --- | --- |
 | Native macOS | Clean basic CMake build, unit tests and simulated network tests. Optional drivers depend on host libraries. |
 | Docker | Linux container build, decoder tests, isolated HTTP startup and backup restore into a new station volume. |

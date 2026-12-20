@@ -1,5 +1,20 @@
 # InmarTracker releases
 
+## 0.28.0-beta.4 · Source beta
+
+### What's new
+
+- Fixed a SafetyNET decoder error that could reject every EGC fragment. The native STD-C decoder now identifies the transmitting station correctly and joins paired fragments. Live reception confirmed complete warnings and search-and-rescue broadcasts.
+- Plot reported positions from SafetyNET text alongside the broadcast area. Select a rig or a coordinate to zoom. Positions are unverified and may describe past events. Do not use this display for navigation or distress watch.
+- Sort monitoring tables by column or reception order. Shared receiver actions now use in-app confirmations and notifications.
+- Track Aero frequency drift, apply a manual PPM correction, or let the station adjust 600 and 1,200 bps decoders automatically while keeping high-speed channels running.
+- Monitor receiver throughput and decoder health. A watchdog reconnects stalled streams. Network Pluto receivers gain buffered acquisition options.
+- Use manual aim assist with large signal indicators, audio feedback and optional browser sensors.
+
+### Upgrading
+
+Back up the station before updating. Keep the same Compose project, station volume and local settings. Rebuild with `docker compose up -d --build --wait` from your existing installation directory after updating the source. Reception pauses during replacement and in-memory history can reset. Previously discarded EGC packets cannot be recovered. Keep the unauthenticated dashboard on a trusted network.
+
 ## 0.28.0-beta.3 · Source beta
 
 ### What's new
