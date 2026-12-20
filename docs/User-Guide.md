@@ -2,6 +2,8 @@
 
 [Follow the numbered screen tour](First-Reception.md) for a first session. Changes to tuning, trackers, the drive and automatic enrichment affect the station. Packet filters, the active layout and selected aircraft are local to the viewer.
 
+Station commands show brief notifications in the lower right. Select **×** to dismiss one. Receiver retunes, dish moves, vessel unlinking and changes to existing shared layouts open a confirmation dialog. Select **Cancel** or press **Esc** to leave the action unconfirmed. **Stop drive** remains a single action. Check the live receiver and drive indicators to verify that commands completed.
+
 ## Workspaces
 
 - **Broadband** contains station setup, dish pointing, receiver settings, spectrum, signal tracks and the track register. Use [Aim assist](Station-and-Rotator.md#aim-assist) for large aiming dials, phone guidance and a signal tone. The status strip reports Aero and STD-C decoder activity. Valid STD-C packets include network control traffic, so a rising packet count can accompany an empty SafetyNET inbox.
@@ -114,7 +116,7 @@ Switching workspaces leaves the radio alone. The built-in STD-C decoder
 starts automatically when the active satellite profile has an EGC preset inside
 the receiver band. No external decoder, additional service or UDP port is required.
 
-With an active receiver, use **Tune STD-C** and confirm to move the shared
+With an active receiver, select **Tune STD-C**, then **Confirm retune** to move the shared
 receiver if the channel is outside the current band. The receiver center is
 100 kHz above the preset to keep the carrier away from the DC spike. For
 4-F3 the reference carrier is 1537.700 MHz. **Return to … MHz** restores
@@ -127,6 +129,10 @@ include the bulletin board and other control packets. They do not imply a new
 public broadcast. Verify satellite, antenna pointing, frequency and gain if
 the display remains on **Searching for STD-C**. Only checksum-verified
 packets on supported public EGC text services enter the inbox.
+
+The map plots numbered amber points for latitude/longitude pairs in the selected text. Select a marker, a rig name in **Reported positions**, or an underlined coordinate in the reader to zoom. **Fit area** restores the full message view. Teal outlines show the addressed broadcast area, which may differ from the reported locations. Named areas can have markers without a boundary.
+
+The parser recognizes hemisphere-qualified decimal degrees, degrees and minutes, and degrees/minutes/seconds. Points reflect the transmitted text, may describe past or planned activity, and are unverified. Check the original message for context. Do not use this display for navigation or distress watch.
 
 Ordinary messages and other EGC services are discarded. The
 inbox keeps the latest 100 entries in memory and folds exact repeats over

@@ -67,3 +67,43 @@ export function areaView(outline){
 
 export const areaPath=outline=>outline.length?
   'M'+outline.map(([lon,lat])=>[(lon+180).toFixed(3),(90-lat).toFixed(3)].join(' ')).join('L')+'Z':''
+
+// Match complete, hemisphere-qualified pairs. A bare limit such as "north
+// of 65N, east of 5W" is not a reported position.
+const component=digits=>String.raw`(\d{1,${digits}})(?:(\.\d+)\s*°?|(?:\s*[-°]\s*|\s+)(\d{2}(?:\.\d+)?)(?:(?:\s*['′]\s*|[-\s]+)(\d{2}(?:\.\d+)?)\s*["″]?|['′])?)\s*`
+const pair=new RegExp(String.raw`\b${component(2)}([NS])[\s,;/]+(?:(?:LON(?:G(?:ITUDE)?)?)\b[\s.:]*)?${component(3)}([EW])\b`,'gi')
+function coordinate([deg,decimal,min,sec,hem],limit){
+ if(+min>=60||+sec>=60||(sec&&min.includes('.')))return null
+ const value=decimal?Number(deg+decimal):+deg+Number(min)/60+Number(sec||0)/3600
+ return value<=limit?value*(/[SW]/i.test(hem)?-1:1):null
+}
+
+export function messagePositions(body=''){
+ const points=[]
+ const rigList=/\bRIG\s*LIST\b/i.test(body)
+ const beacon=/\b(?:EPIRB|ELT|PLB|EMERGENCY LOCATOR TRANSMITTER|DISTRESS BEACON)\b/i.test(body)
+ for(const match of body.matchAll(pair)){
+  const lat=coordinate(match.slice(1,6),90),lon=coordinate(match.slice(6,11),180)
+  if(lat==null||lon==null||/[.\d+-]/.test(body[match.index-1]||''))continue
+  const raw=match[0],start=match.index,end=start+raw.length
+  const rig=rigList&&body.slice(end,end+90).match(/^[ \t]*[-–—][ \t]*([^\r\n]+)/)?.[1].trim()
+  const label=rig||(!points.length&&beacon?'Beacon position':'Position '+(points.length+1))
+  points.push({lat,lon,raw,start,end,label})
+ }
+ return points
+}
+
+// Keep positions on the same wrapped copy as the broadcast footprint.
+export function messageView(outline,points,focus=-1){
+ if(!points.length)return areaView(outline)
+ const selected=points[focus]
+ const reference=selected?.lon??outline[0]?.[0]??points[0].lon
+ const coords=selected?[[selected.lon,selected.lat]]:[
+   ...outline,...points.map(({lon,lat})=>[unwrap(lon,reference),lat])]
+ const xs=coords.map(([x])=>x+180),ys=coords.map(([,y])=>90-y)
+ const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys)
+ const width=Math.max(selected?2:5,(x1-x0)*1.4,(y1-y0)*2.1)
+ const height=Math.max((y1-y0)*1.4,width/2)
+ if(width>=360||height>=180)return areaView([])
+ return [(x0+x1-width)/2,Math.max(0,Math.min(180-height,(y0+y1-height)/2)),width,height]
+}

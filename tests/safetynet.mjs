@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {createSocket} from 'node:dgram'
 import {once} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
-import {areaOutline,areaPath,areaView,safetyNetArea} from '../safetynet-geo.mjs'
+import {areaOutline,areaPath,areaView,safetyNetArea,messagePositions,messageView} from '../safetynet-geo.mjs'
 import {safetyNetMessage,safetyNetInbox,startSafetyNet} from '../safetynet.mjs'
 
 const fixture={pkt_name:'EGC Message',descriptor:{type:0x32},continuation:false,presentation:0,
@@ -101,3 +101,30 @@ try{
  assert.equal(listener.snapshot().channel,'Synthetic receiver')
 }finally{send.close();listener.close()}
 console.log('SafetyNET public-route validation, repeat folding, bounds and local UDP passed')
+
+// Synthetic maritime text. The regional limits must not create a marker.
+const bulletin='RIGLIST. NORTH OF 65N, EAST OF 5W.\n71-21.60N 022-09.30E - TEST RIG\n66-00.00N 006-00.00E - TEST TWO'
+const rigs=messagePositions(bulletin)
+assert.equal(rigs.length,2)
+assert.equal(rigs[0].label,'TEST RIG')
+assert.equal(rigs[0].lat,71.36)
+assert.equal(rigs[0].lon,22.155)
+assert.equal(bulletin.slice(rigs[1].start,rigs[1].end),rigs[1].raw)
+const [beacon]=messagePositions('EMERGENCY LOCATOR TRANSMITTER AT 27 24.00N\n067 21.00W')
+assert.equal(beacon.label,'Beacon position')
+assert.equal(beacon.lat,27.4)
+assert.equal(beacon.lon,-67.35)
+const [sar]=messagePositions('LAT 29 57 36 S LONG 049 21 00 W')
+assert.ok(Math.abs(sar.lat+29.96)<1e-8)
+assert.equal(sar.lon,-49.35)
+assert.equal(messagePositions("12°30′S, 023°15′E")[0].lat,-12.5)
+for(const invalid of ['91-00.00N 006-13.42W','90-01.00N 006-13.42W','32 60 S 056 01 E',
+ '29 57 60 S LONG 049 20 00 W','32.0N 180.1W','1.5N','11N 004E','031-02.12N 045-32.33W']){
+ assert.equal(messagePositions(invalid).length,0,invalid)
+}
+assert.deepEqual(messageView(rect,[]),areaView(rect))
+const seam=messagePositions('12.1S 179.5E / 12.2S 179.6W')
+assert.equal(seam.length,2)
+assert.ok(messageView([],seam)[2]<10)
+assert.ok(messageView([],rigs,0)[2]<messageView([],rigs)[2])
+console.log('SafetyNET text coordinates, labels, invalid pairs and wrapped map views passed')

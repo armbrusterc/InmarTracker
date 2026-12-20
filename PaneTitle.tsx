@@ -14,7 +14,7 @@ const help={
  frequencies:'Frequencies observed on air or announced in station lists, signalling and assignments. Uplinks are references only.',
  activity:'Valid packets per type over the last 60 seconds and since monitoring began. Bulletin boards are included.',
  broadcasts:'Supported public SafetyNET messages from the station. Select one to inspect its text and addressed area.',
- coverage:'The broadcast address determines the footprint. Named regions do not have a plotted boundary.',
+ coverage:'Amber markers show coordinates from the message text. Teal outlines show broadcast coverage. Select a position to zoom.',
  reader:'Message text, sequence, priority and local receipt times. Reception can be incomplete.',
  scope:'Current signal power and its history across the tuned band. Select a peak to place a manual track.',
  fft:'Signal power by frequency, in decibels above the band median. Select a peak to mark its frequency.',

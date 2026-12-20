@@ -1,3 +1,4 @@
+import {Confirmation} from './Feedback'
 import {useSort} from './Sort'
 import {Aim} from './Aim'
 import {profiles,centerFor} from './profiles.mjs'
@@ -114,16 +115,14 @@ export function Station({s,send,frames,focus,active}){
  <button className="stop" onClick={async()=>{confirmTarget(null);report('');if(await send('stop'))report('Stop requested. Verify drive position.')}}>■ Stop drive</button></>:<small>MANUAL POINTING</small>}
  </div>
  {site.driveEnabled&&blocked&&<div className="hint" role="status"><b>POINTING HOLD</b> · {blocked}</div>}
- {site.driveEnabled&&canPoint&&pending===target?.id&&<div className="point-review" role="group" aria-label="Confirm dish movement">
+ {active&&site.driveEnabled&&canPoint&&pending===target?.id&&<Confirmation title="Confirm dish movement" label="Confirm move" danger cancel={()=>confirmTarget(null)} accept={move}>
  <div><strong>Point to {name(target)}?</strong> {angles(target)}<br/>
  {drive.localRotctl&&<div className="rotctl-warning">The drive reports a rotctl connection from this host. Disconnect any other control application before confirming.</div>}
  Confirm the entire path is clear and no other controller is active. This moves the dish once.
  {plan?<label className="check auto-tune"><input type="checkbox" checked={auto} onChange={e=>tune(e.target.checked)}/>
  {s.active?'Retune':'Load'} {plan.name} · {(centerFor(target.id,s)/1e6).toFixed(4)} MHz after arrival{!s.active&&' (RX stays idle)'}</label>:
  <div>No profile for this target. RX stays unchanged.</div>}</div>
- <button onClick={()=>confirmTarget(null)}>Cancel</button>
- <button className="primary" onClick={move}>Confirm move</button>
- </div>}
+ </Confirmation>}
  {s.handoff?.message&&<div className="hint" role="status">{s.handoff.message}</div>}
  {site.driveEnabled&&notice&&<div className="hint" role="status">{notice}</div>}
  <Profile s={s} target={target} send={send}/>

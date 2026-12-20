@@ -1,3 +1,4 @@
+import {RetuneButton} from './Feedback'
 import {useSort} from './Sort'
 import React,{useState} from 'react'
 import {profiles,centerFor} from './profiles.mjs'
@@ -36,8 +37,8 @@ export function Profile({s,target,send}){
  <button onClick={()=>toggle(!open)}>Plan · {network.length} reports {open?'▴':'▾'}</button>
  <span/>
  {next?<>{next.historical&&<small>Historical survey</small>}
- {(!current||center!==s.hz)&&<button className="primary" disabled={s.switching}
- onClick={apply}>{s.active?'Tune':'Load'} {next.name} · {mhz(center)} MHz</button>}</>:
+ {(!current||center!==s.hz)&&(s.active?<RetuneButton key={id+'/'+s.hz} center={center} route={'profile?id='+id} disabled={s.switching} send={send}>Tune {next.name} · {mhz(center)} MHz</RetuneButton>:<button className="primary" disabled={s.switching}
+ onClick={apply}>Load {next.name} · {mhz(center)} MHz</button>)}</>:
  <div>No AERO plan for {target.name}. RX unchanged.</div>}
  </nav>
  {target&&!current&&next&&<div className="hint">Applying this plan changes the receiver only. Confirm the dish is aimed at {next.name} before attributing observations.</div>}
@@ -62,8 +63,8 @@ export function Profile({s,target,send}){
    <td>{label(f,s.frequencies)} · {ref?ref[1]+' bps':row.rate?row.rate+' bps':'advertised'}</td><td>{mhz(f)}</td>
    <td>{source}</td>
    <td>{row?.count||'—'}</td>
-   <td>{!inside?<button disabled={s.switching||!s.active||(!ref&&!row?.verified&&row?.count<2)}
-    onClick={()=>send('retune?hz='+(f+100000))}>Tune into view</button>:
+   <td>{!inside?<RetuneButton key={s.hz} center={f+100000} send={send} disabled={s.switching||!s.active||(!ref&&!row?.verified&&row?.count<2)}
+    >Tune into view</RetuneButton>:
     status}</td><td>{utc(last)}</td></tr>
  })}</tbody></table></div>
  <div className="hint">Voice survey · MHz · {active.voice.map(mhz).join(' / ')}</div>

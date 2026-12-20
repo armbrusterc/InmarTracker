@@ -1,3 +1,4 @@
+import {commandFeedback,toast,Toasts} from './Feedback'
 import {rfPosition} from './offset.mjs'
 import {useSort} from './Sort'
 import {PaneTitle} from './PaneTitle'
@@ -118,7 +119,7 @@ function DecoderStatus({s,tracks}){
 
 function App(){
  const [focus,highlight]=useState<number|null>(null)
- const [s,set]=useState<any>({drive:{},hz:1545500000,rate:xtrRate,gain:190}),[err,error]=useState('')
+ const [s,set]=useState<any>({drive:{},hz:1545500000,rate:xtrRate,gain:190})
  const cursors=useRef({})
  const frames=useRef(null)
  const cursorHint='Select peak to track'
@@ -191,12 +192,12 @@ function App(){
    return ()=>{disposed=true;clearTimeout(timer);socket.close()}
  },[])
  const send=React.useCallback(async (path,payload?:any)=>{
-   error('')
    try{
      const r=await fetch('/'+path,{method:'POST',headers:{'X-Station':'1'},body:payload?JSON.stringify(payload):undefined})
-     if(!r.ok)error(await r.text())
+     if(!r.ok)throw Error((await r.text()).trim()||'Station request failed (HTTP '+r.status+').')
+     commandFeedback(path)
      return r.ok
-   }catch(e){error(String(e))}
+   }catch(e){toast(e.message||String(e),true);return false}
  },[])
  const freq=i=>binHz(i,s.hz,s.rate)
  const focused=s.aero?.channels.find(c=>c.freq===focus)
@@ -239,7 +240,7 @@ function App(){
  {s.device&&<Receiver key={[s.device,s.hz,s.gain,s.rate,s.bw,s.rxBuffer,s.ppm,s.selector,s.agc,s.active].join('/')} s={s} send={send}/>}
  {broadband&&<DecoderStatus s={s} tracks={items.length}/>}
  </div>
- {err&&<p>{err}</p>}
+
  {screen==='aero'&&<AeroHeader s={s} send={send}/>}
  <PacketFilter profile={s.profile}><Dashboard>
  {['scope','fft','waterfall'].map(id=>
@@ -269,7 +270,7 @@ function App(){
  <Peaks s={s} items={items} send={send} remove={id=>edit({action:'remove',id})}/>
  </Dashboard></PacketFilter>
  </div>
- {safetyNet&&<SafetyNet s={s} send={send} err={err}/>}
+ {safetyNet&&<SafetyNet s={s} send={send}/>}
  </Workspace>
 }
-createRoot(document.querySelector('main')!).render(<App/>)
+createRoot(document.querySelector('main')!).render(<><Toasts/><App/></>)

@@ -1,3 +1,4 @@
+import {Confirmation,toast} from './Feedback'
 import React,{useEffect,useState} from 'react'
 import {compatible,recall,snapshot} from './layouts.mjs'
 
@@ -26,7 +27,7 @@ export function useSavedLayouts(names,prefs,save,revision,screen){
  const [name,edit]=useState('')
  const [selected,select]=useState('')
  const [message,notify]=useState('')
- const [action,confirm]=useState('')
+ const [action,review]=useState('')
  useEffect(()=>{
   if(revision==null)return
   let cancelled=false
@@ -49,14 +50,14 @@ export function useSavedLayouts(names,prefs,save,revision,screen){
   sync()
   return ()=>{cancelled=true}
  },[revision,retry])
- useEffect(()=>{confirm('')},[store.revision])
+ useEffect(()=>{review('')},[store.revision])
  const current=JSON.stringify(snapshot(prefs))
  const matches=row=>JSON.stringify(row.layout)===current
  const active=list.find(row=>row.name===selected&&matches(row))||list.find(matches)
  const choice=list.find(row=>row.name===selected)||active
  function apply(value){
   const row=list.find(r=>r.name===value)
-  if(row){save(recall(prefs,row.layout));select(value);confirm('');notify('');edit('')}
+  if(row){save(recall(prefs,row.layout));select(value);review('');notify('');edit('')}
  }
  async function write(mode){
   if(busy||store.revision<0)return
@@ -67,9 +68,9 @@ export function useSavedLayouts(names,prefs,save,revision,screen){
     layout:mode==='new'||mode==='update'?snapshot(prefs):undefined})
    accept(next)
    select(mode==='delete'?'':mode==='update'?previous:name.trim())
-   notify(mode==='delete'?'Shared layout deleted.':mode==='rename'?'Shared layout renamed.':'Saved for all viewers.')
-   edit('');confirm('')
-  }catch(e){notify(e.message);refresh(n=>n+1)}
+   toast(mode==='delete'?'Shared layout deleted.':mode==='rename'?'Shared layout renamed.':'Saved for all viewers.')
+   edit('');review('')
+  }catch(e){review('');notify(e.message);toast(e.message,true);refresh(n=>n+1)}
   finally{setBusy(false)}
  }
  const quick=list.length>0&&<select className="layout-switch" aria-label="Switch saved layout" value={active?.name||''}
@@ -79,22 +80,27 @@ export function useSavedLayouts(names,prefs,save,revision,screen){
  const manager=<div className="saved-layouts">
  <small>SHARED LAYOUTS · ALL VIEWERS</small>
  {failed&&<button onClick={()=>{notify('');refresh(n=>n+1)}}>Retry sync</button>}
- <form onSubmit={e=>{e.preventDefault();write(action==='rename'?'rename':'new')}}>
+ <form onSubmit={e=>{e.preventDefault();write('new')}}>
  <input placeholder="Layout name" aria-label="Layout name" maxLength={40} value={name} onChange={e=>{edit(e.target.value);notify('')}}/>
- <button disabled={busy||store.revision<0||!name.trim()}>{action==='rename'?'Rename':'Save as new'}</button>
+ <button disabled={busy||store.revision<0||!name.trim()}>Save as new</button>
  </form>
  {list.length>0&&<div className="saved-row">
- <select aria-label="Manage saved layout" value={choice?.name||''} onChange={e=>{select(e.target.value);confirm('');notify('');edit('')}}>
+ <select aria-label="Manage saved layout" value={choice?.name||''} onChange={e=>{select(e.target.value);review('');notify('');edit('')}}>
  <option disabled value="">Select layout</option>
  {list.map(row=><option key={row.name} value={row.name}>{row.name}</option>)}</select>
  <button disabled={!choice} onClick={()=>apply(choice.name)}>Load</button></div>}
- {choice&&(!action?<div className="saved-row">
- <button onClick={()=>{confirm('update');notify('')}}>Update</button>
- <button onClick={()=>{confirm('rename');edit(choice.name);notify('')}}>Rename</button>
- <button onClick={()=>{confirm('delete');notify('')}}>Delete</button></div>:
- <div className="saved-row">
- {action!=='rename'&&<button disabled={busy} onClick={()=>write(action)}>{action==='delete'?'Delete for everyone?':'Update for everyone?'}</button>}
- <button onClick={()=>{confirm('');edit('');notify('')}}>Cancel</button></div>)}
+ {choice&&<div className="saved-row">
+ {['update','rename','delete'].map(mode=><button key={mode} disabled={busy} onClick={()=>{
+  review(mode);notify('');if(mode==='rename')edit(choice.name)
+ }}>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</div>}
+ {choice&&action&&<Confirmation title={{update:'Update shared layout?',delete:'Delete shared layout?',rename:'Rename shared layout'}[action]}
+  label={{update:'Update layout',delete:'Delete layout',rename:'Rename layout'}[action]} busy={busy}
+  danger={action==='delete'} disabled={action==='rename'&&(!name.trim()||name.trim()===choice.name)}
+  cancel={()=>{review('');edit('')}} accept={()=>write(action)}>
+  {action==='update'?'Replace “'+choice.name+'” with the current layout for all viewers.':
+   action==='delete'?'Remove “'+choice.name+'” for all viewers.':
+   <label>New name for “{choice.name}” · all viewers<input maxLength={40} value={name} onChange={e=>edit(e.target.value)}/></label>}
+ </Confirmation>}
  <div role="status">{message}</div>
  </div>
  return {quick,manager}

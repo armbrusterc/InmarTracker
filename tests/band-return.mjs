@@ -141,8 +141,8 @@ try{
     assert.ok(matches(),'Both viewers should see '+ids+' at '+hz)
   }
   const edit=(hz,freq)=>post('trackers',{profile:33278,hz,rate:settings.rate,action:'add',freq})
-  let index=0
-  for(const [route,hz,home] of [[startPath(settings),original,0],['retune?hz=1544000000',1544000000,original],['retune?hz=1542700000',1542700000,original],['return',original,0],['profile?id=25153',original,0],['profile?id=33278',original,0]]){
+  let index=0,expectedProfile=33278
+  for(const [route,hz,home] of [[startPath(settings),original,0],['retune?hz=1544000000',1544000000,original],['retune?hz=1542700000',1542700000,original],['return',original,0],['profile?id=25153',original,0],['retune?hz=1541550000',1541550000,original],['return',original,0],['profile?id=33278',original,0]]){
     await post(route)
     for(let i=0;i<100&&frequencies.length<=index;i++)await new Promise(r=>setTimeout(r,10))
     assert.equal(frequencies[index++],hz)
@@ -161,9 +161,10 @@ try{
       await synced(hz,'2')
       await edit(hz,hz-300000)
       await synced(hz,'2,3')
-    }else await synced(hz,index===5?'':'1')
+    }else await synced(hz,state.profile===25153?'':'1')
     assert.equal(state.homeHz,home)
-    assert.equal(state.profile,route==='profile?id=25153'?25153:33278)
+    if(route.startsWith('profile?id='))expectedProfile=Number(route.split('=')[1])
+    assert.equal(state.profile,expectedProfile)
     assert.equal(state.frequencies.length,state.profile===25153?6:17)
     for(const [k,v] of Object.entries({...settings,hz}))assert.equal(state[k],v)
   }

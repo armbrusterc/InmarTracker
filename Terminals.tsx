@@ -1,3 +1,4 @@
+import {Confirmation,toast} from './Feedback'
 // SPDX-License-Identifier: GPL-3.0-only
 import {useSort} from './Sort'
 import React,{useEffect,useRef,useState} from 'react'
@@ -20,6 +21,7 @@ function Editor({entry,close,done}){
  const [error,fail]=useState('')
  const [text,change]=useState('')
  const [review,preview]=useState(null)
+ const [removing,remove]=useState(false)
  const importing=entry==='import'
  useEffect(()=>{dialog.current.showModal()},[])
  async function submit(body){
@@ -28,7 +30,7 @@ function Editor({entry,close,done}){
    const result=await request(body)
    if(body.mode==='preview')preview(result)
    else if(body.mode==='import'){preview({...result,applied:true});done(null)}
-   else done(result.mes)
+   else {done(result.mes);toast(body.mode==='unlink'?'Vessel mapping removed.':'Vessel mapping saved.')}
   }catch(e){fail(e.message)}finally{wait(false)}
  }
  return <dialog className="mes-dialog" ref={dialog} aria-label={importing?'Import mappings':'Vessel association'}
@@ -65,10 +67,12 @@ function Editor({entry,close,done}){
    </label>)}
    <small>Use a known association. A terminal address alone does not verify a vessel.</small>
    <nav><button className="primary" disabled={busy}>Save mapping</button>
-    {entry.vessel&&<button type="button" disabled={busy} onClick={()=>{
-     if(confirm('Remove this vessel mapping for all viewers? Terminal history will remain.'))submit({mode:'unlink',mes:entry.mes,revision:entry.revision})
-    }}>Remove mapping</button>}</nav>
+    {entry.vessel&&<button type="button" disabled={busy} onClick={()=>remove(true)}>Remove mapping</button>}</nav>
   </form>}
+  {removing&&<Confirmation title="Remove vessel mapping?" label="Remove mapping" danger cancel={()=>remove(false)}
+    accept={()=>{remove(false);submit({mode:'unlink',mes:entry.mes,revision:entry.revision})}}>
+    Unlink {entry.mes} for all viewers. Terminal history will remain.
+  </Confirmation>}
   {error&&<p role="alert">{error}</p>}
  </dialog>
 }

@@ -329,11 +329,9 @@ strong{font-size:14px}p{margin:4px 0}
 .resize-zone .sizer:is(.nw,.ne){top:0}
 .resize-zone .sizer:is(.sw,.se){bottom:0}
 .resize-zone .sizer:is(.nw,.ne,.sw,.se){height:14px}
-.point-review{display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:#182f3c;border:1px solid #3e667b;border-radius:6px;padding:8px;width:100%;font-size:12px}
-.point-review>div{flex:1 1 300px}
 .station .hint[role=status]{color:#ffce86;width:100%}
-.station .auto-tune{display:flex;align-items:center;margin-top:6px;gap:6px;color:#b4efdc}
-.station .auto-tune input{width:16px;min-height:16px;accent-color:#54ebc8}
+.decision .auto-tune{display:flex;align-items:center;margin-top:6px;gap:6px;color:#b4efdc}
+.decision .auto-tune input{width:16px;min-height:16px;accent-color:#54ebc8}
 .aircraft input{width:130px;font-size:11px;min-height:23px;padding:2px 5px}
 .aircraft .air-row{display:grid;grid-template-columns:1.25fr 1fr 1fr .65fr;text-align:left;align-items:center;width:100%;background:#101e2b;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:5px 7px;font:11px monospace}
 .air-row span:last-of-type{text-align:right}
@@ -372,7 +370,7 @@ header .license{font:12px system-ui;color:#9eb8c8;white-space:nowrap}
 .pane-help{position:fixed;z-index:1000;width:min(300px,calc(100vw - 16px));padding:11px 13px;background:#0c1b26;border:1px solid #496777;border-left:3px solid #71f3d8;box-shadow:0 6px 20px #0009;border-radius:4px;font:13px/1.45 system-ui;color:#dae9f0}
 .pane-help b{display:block;text-transform:uppercase;font:600 12px monospace;letter-spacing:1px;margin-bottom:5px}
 .pane-help div{color:#a9bfcc;margin-top:4px}
-.station .rotctl-warning{color:#ffce86;font-weight:600}
+.decision .rotctl-warning{color:#ffce86;font-weight:600}
 @media(max-width:1150px){.mission{display:none}.dashboard button.pane-title{font-size:11px;letter-spacing:.2px}}
 .aircraft .flight-info{display:grid;gap:6px;padding:7px 9px;background:#0d1b26;border:0;border-bottom:1px solid var(--rule);border-radius:0;font:12px/1.45 system-ui;overflow-wrap:anywhere}
 .flight-info nav,.flight-info footer{justify-content:space-between}
@@ -428,6 +426,13 @@ main .workspace header{flex-wrap:wrap}
 .sn-priority[data-priority=distress]{background:#4f262c;color:#ffadad}
 .sn-chart{display:block;width:100%;aspect-ratio:2/1;background:#081621}
 .sn-land{fill:#1d3441}
+.sn-positions{margin:4px 8px;padding:6px;color:#ffd181;max-width:calc(100% - 16px);min-width:0;flex:none}
+.sn-position{cursor:pointer;outline:none}
+.sn-position .sn-pin{fill:#ffbf4f;stroke:#171a26;stroke-width:1.5}
+.sn-position text{fill:#ffe3a2;font:bold 12px monospace;stroke:#081621;stroke-width:3;paint-order:stroke}
+.sn-position:is(:hover,:focus-visible,[aria-pressed=true]) .sn-pin{fill:white;stroke:#e79121;stroke-width:2}
+.sn-body .sn-coordinate{display:inline;padding:0;min-height:0;font:inherit;color:#ffd181;white-space:pre-wrap;letter-spacing:inherit;background:none;border:none;text-decoration:underline dotted;cursor:pointer}
+.sn-body .sn-coordinate[aria-pressed=true]{background:#60451f;color:white}
 .sn-grid{stroke:#a9cddd42;stroke-width:.55;fill:none}
 .sn-axis{fill:#a3c0d0;font-family:ui-monospace,monospace}
 .sn-footprint{fill:#54ebc83c;stroke:#54ebc8;stroke-width:1.4;stroke-linejoin:round}
@@ -552,4 +557,18 @@ body button.sort-key:hover,body button.sort-key:focus-visible{color:#fff;backgro
 .drift-list table{width:100%;text-align:right;font:11px monospace}
 .drift-list th{position:sticky;top:0;background:#172939;text-align:right}
 .drift-list td{padding:3px}
+.notices{position:fixed;z-index:1000;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:min(380px,calc(100vw - 32px));display:grid;gap:8px;pointer-events:none}
+.notice,.decision{background:#102232;color:#e1eef6;border:1px solid #406278;border-radius:10px;box-shadow:0 10px 36px #0008;overflow-wrap:anywhere}
+.notice{pointer-events:auto;border-left:4px solid #54ebc8;display:flex;align-items:center;justify-content:space-between;padding:10px 12px;gap:12px}
+.notice small{display:block;color:#54ebc8;margin-bottom:4px}
+.notice[data-error=true]{border-left-color:#ff998f}
+.notice[data-error=true] small{color:#ff998f}
+.notices button{background:none;font-size:20px;padding:0;min-width:40px;height:40px}
+dialog.decision{width:min(430px,94vw);max-height:90dvh;overflow:auto;padding:20px;line-height:1.55}
+.decision::backdrop{background:#020810c9}
+.decision h2{font-size:18px;margin:0 0 10px}
+.decision footer{justify-content:flex-end;gap:10px;margin-top:20px;font:inherit}
+.decision button{min-height:44px}
+.decision label{display:block;margin-top:12px}
+.decision input:not([type=checkbox]){display:block;width:100%;margin-top:4px}
 </style><main></main><script src=/ui.js defer></script>

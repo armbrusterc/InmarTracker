@@ -1,3 +1,4 @@
+import {RetuneButton} from './Feedback'
 import {useSort} from './Sort'
 import {PaneTitle} from './PaneTitle'
 import {usePacketFilter} from './PacketFilter'
@@ -63,11 +64,6 @@ export const Traffic=React.memo(function Traffic({s,send}){
      }
    }catch(e){stop(String(e))}
  }
- async function tune(center){
-   if(!confirm('Retune the receiver to '+fmt(center)+' MHz? This interrupts reception and moves some P channels out of range.'))return
-   stop()
-   await send('retune?hz='+center)
- }
  return <>
  <Panel id="calls"><nav><Grip id="calls"/><PaneTitle id="calls" count={tracks.length}/>
  {s.available&&<label>Volume <input type="range" min="0" max="1" step=".01" value={volume} onChange={e=>{
@@ -85,7 +81,7 @@ export const Traffic=React.memo(function Traffic({s,send}){
     <small>GES {t.ges} · {utc(t.time)} UTC{t.spot?' · SPOT':''}</small>
     <span>{inside?(s.status==='Receiving'&&t.db!=null?t.db+' dB vs adjacent':'In band'):'Outside RX'} · {t.repeats+1} grants</span>
     {inside?s.available&&<button disabled={s.status!=='Receiving'} onClick={()=>selected===t.id?stop():listen(t)}>{selected===t.id?'Stop audio':'Listen'}</button>:
-    <button disabled={changing} onClick={()=>tune(voiceCenter(t.rx,s))}>Tune to channel</button>}
+    <RetuneButton key={s.hz+'/'+t.rx} disabled={changing} center={voiceCenter(t.rx,s)} before={()=>stop()} send={send}>Tune to channel</RetuneButton>}
    </nav>
  })}</div>
  </Panel>
