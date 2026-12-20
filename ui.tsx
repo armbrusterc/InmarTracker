@@ -6,6 +6,7 @@ import {Panel,Grip,Workspace,PanelPicker,Dashboard} from './Layout'
 import {Peaks,nominal,peakColor} from './Peaks'
 import {Pips} from './Pips'
 import {Station} from './Station'
+import {aeroHealth} from './health.mjs'
 import {Receiver} from './Receiver'
 import {SafetyNet} from './SafetyNet'
 import {binHz,fftSize,xtrRate} from './tuning.mjs'
@@ -93,13 +94,20 @@ function DecoderStatus({s,tracks}){
   return ()=>{controller.abort();clearTimeout(timer)}
  },[s.hz,s.profile])
  const channels=s.aero?.channels??[]
+ const receiving=s.status==='Receiving'
+ const aero=aeroHealth(s.aero,receiving)
+ const h=s.health
  const locked=snapshot?.last&&Date.now()-snapshot.last<22000
- const status=!snapshot?'Connecting':snapshot.error||(!snapshot.available?'Unavailable':!snapshot.frequency?'No preset':!snapshot.inBand?'Outside RX':!s.active?'Idle':locked?'Synchronized':'Searching')
+ const status=!snapshot?'Connecting':snapshot.error||(!snapshot.available?'Unavailable':!snapshot.frequency?'No preset':!snapshot.inBand?'Outside RX':!receiving?'Standby':locked?'Synchronized':snapshot.last?'Sync lost':'Searching')
  return <section className="decoder-summary" aria-label="Decoder status">
- <div><small>Receiver</small><b>{s.rate/1e6} MS/s</b> · {tracks} signal tracks</div>
- <div><small>Aero</small><b>{channels.filter(c=>c.live).length} live P</b> · {channels.reduce((n,c)=>n+(c.count||0),0)} valid units</div>
+ <div><small>Receiver</small><b>{s.rate/1e6} MS/s</b> · {tracks} signal tracks
+ {receiving&&h?.percent!=null&&<div>{(s.rate*h.percent/1e8).toFixed(3)} MS/s delivered · 10 s</div>}
+ {!!h?.restarts&&<div>Watchdog ×{h.restarts} · last {h.lastPercent}%{h.cooldown>0?' · cooldown '+h.cooldown+'s':''}</div>}
+ {receiving&&h?.level==='bad'&&!h.cooldown&&<div data-health="bad">Recovery in {Math.max(0,20-h.slowSeconds)}s if still low</div>}</div>
+ <div><small>Aero</small><b>{channels.filter(c=>c.live).length} live P</b> · {channels.reduce((n,c)=>n+(c.count||0),0)} valid units
+ <div data-health={aero.level}>{aero.label}{aero.age!==null?' · last unit '+aero.age+'s ago':''}</div></div>
  <div><small>Assignments</small><b>{s.aero?.cTotal??0} C</b> · {s.aero?.tTotal??0} T</div>
- <div><small>STD-C</small><b>{status}</b> · {snapshot?.frames??0} frames · {snapshot?.packets??0} packets</div>
+ <div><small>STD-C</small><b data-health={snapshot?.error?'bad':status==='Sync lost'?'warn':status==='Synchronized'?'good':undefined}>{status}</b> · {snapshot?.frames??0} frames · {snapshot?.packets??0} packets</div>
  <div><small>SafetyNET</small><b>{snapshot?.count??0} broadcasts</b></div>
  </section>
 }
@@ -108,6 +116,7 @@ function App(){
  const [focus,highlight]=useState<number|null>(null)
  const [s,set]=useState<any>({drive:{},hz:1545500000,rate:xtrRate,gain:190}),[err,error]=useState('')
  const cursors=useRef({})
+ const frames=useRef(null)
  const cursorHint='Select peak to track'
  const size=fftSize(s.rate)
  const tracks=s.manual||[]
@@ -127,9 +136,10 @@ function App(){
    const a=trace.getContext('2d')!,b=fall.getContext('2d')!,row=b.createImageData(N,1)
    let profile,center=0,rate=0,n=N,timer,disposed=false,socket
    function connect(){
-   socket=new WebSocket('ws://'+location.host)
+   socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host)
    socket.binaryType='arraybuffer'
    socket.onclose=()=>{
+     frames.current=null
      if(disposed)return
      set(v=>({...v,status:'Station offline · reconnecting',drive:{},retryAt:0,aero:v.aero&&{...v.aero,channels:v.aero.channels.map(c=>({...c,live:false}))}}))
      timer=setTimeout(connect,2000)
@@ -142,10 +152,12 @@ function App(){
          highlight(null);profile=v.profile;center=v.hz;rate=v.rate;n=fftSize(rate)
          b.clearRect(0,0,N,480);a.clearRect(0,0,N,400);copy()
        }
+       if(v.status!=='Receiving')frames.current=null
        set(v);return
      }
      if(data.byteLength!==n*4)return
      const bins=new Float32Array(data)
+     frames.current={bins,center,rate,profile,time:performance.now()}
      const floor=Array.from({length:101},(_,i)=>bins[Math.floor((i+.5)*n/101)]).sort((x,y)=>x-y)[50]
      const y=p=>360-(p-floor)*10
      a.clearRect(0,0,N,400);a.fillStyle='#8198ad';a.font='26px monospace'
@@ -212,12 +224,13 @@ function App(){
    return <button key={id} type="button" aria-current={screen===id?'page':undefined} onClick={()=>change(id)}>{name}</button>
  })}</nav>
  <PanelPicker key={screen} revision={s.layoutRevision}/>
- <code className="station-status">{(s.hz/1e6).toFixed(3)} MHz · <em className="rx-state" data-live={s.status==='Receiving'}>{s.retryAt?s.status.split(' · ')[0]+' · retry '+new Date(s.retryAt).toISOString().slice(11,19)+' UTC':s.status}</em> · {new Date().toISOString().slice(11,19)} UTC</code>
+ <code className="station-status">{(s.hz/1e6).toFixed(3)} MHz · <em className="rx-state" data-live={s.status==='Receiving'&&!s.health} data-health={s.status==='Receiving'?s.health?.level:undefined}
+ title="IQ delivered over the last 10 seconds. Below 90% for 20 seconds triggers an automatic reconnect.">{s.retryAt?s.status.split(' · ')[0]+' · retry '+new Date(s.retryAt).toISOString().slice(11,19)+' UTC':s.status==='Receiving'&&s.health?(s.health.percent==null?'Measuring RX':'RX '+s.health.percent+'% · '+({good:'Healthy',warn:'Reduced',bad:'Low'}[s.health.level])):s.status}</em> · {new Date().toISOString().slice(11,19)} UTC</code>
  <a className="license" href="/licenses" target="_blank" rel="noopener">GPLv3 · Source</a></header>
  <div className="aero-screen" hidden={safetyNet}>
  <div className="aero-screen" hidden={!broadband}>
- {s.site&&<Station s={s} send={send}/>}
- {s.device&&<Receiver key={[s.device,s.hz,s.gain,s.rate,s.bw,s.ppm,s.selector,s.agc,s.active].join('/')} s={s} send={send}/>}
+ {s.site&&<Station s={s} send={send} frames={frames} focus={focus} active={broadband}/>}
+ {s.device&&<Receiver key={[s.device,s.hz,s.gain,s.rate,s.bw,s.rxBuffer,s.ppm,s.selector,s.agc,s.active].join('/')} s={s} send={send}/>}
  {broadband&&<DecoderStatus s={s} tracks={items.length}/>}
  </div>
  {err&&<p>{err}</p>}

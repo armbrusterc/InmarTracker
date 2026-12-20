@@ -4,7 +4,7 @@
 
 ## Workspaces
 
-- **Broadband** contains station setup, dish pointing, receiver settings, spectrum, signal tracks and the track register. The status strip reports Aero and STD-C decoder activity. Valid STD-C packets include network control traffic, so a rising packet count can accompany an empty SafetyNET inbox.
+- **Broadband** contains station setup, dish pointing, receiver settings, spectrum, signal tracks and the track register. Use [Aim assist](Station-and-Rotator.md#aim-assist) for large aiming dials, phone guidance and a signal tone. The status strip reports Aero and STD-C decoder activity. Valid STD-C packets include network control traffic, so a rising packet count can accompany an empty SafetyNET inbox.
 - **Aero** stacks P and C channels beside a tall packet log, with aircraft below. Choose **Panels → All Aero panels** to include assignments and diagnostics. A tracker selected in Broadband can filter the Aero packet log.
   The header reports live P channels and valid units in the current band. Use **Panels → Aero diagnostics** for a focused layout or add individual panels to an existing layout. Aero counters follow the profile and center frequency. FANS and voice totals run from server startup across tunings. Skipped ACARS bodies may simply lack FANS data. Voice counts audio blocks queued for delivery, independent of playback.
 - **STD-C** contains decoder diagnostics, network activity and the SafetyNET inbox, map and reader. Switching screens alone never retunes the receiver.

@@ -12,6 +12,7 @@
 !tests/
 !tests/*.mjs
 !tests/tone.cpp
+!tests/pluto-stream.cpp
 !tools/
 !tools/dsp/
 !tools/dsp/CMakeLists.txt

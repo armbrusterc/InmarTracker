@@ -88,7 +88,7 @@ export function SafetyNet({s,send,err}){
  const row=rows.find(r=>r.id===selection)??rows[0]
  const native=inbox?.native
  const freq=native?.frequency
- const locked=native?.last&&Date.now()-native.last<22000
+ const locked=s.status==='Receiving'&&native?.last&&Date.now()-native.last<22000
  const status=inbox?.status
  const state=error?'Inbox unavailable':{listening:'Input listening',disabled:'Input off',starting:'Starting input','invalid port':'Invalid port','port already in use':'Port in use','input unavailable':'Input unavailable'}[status]??'Connecting'
  return <section id="safetynet-screen" className="sn-screen" aria-labelledby="safetynet-title">
@@ -97,7 +97,7 @@ export function SafetyNet({s,send,err}){
       <div>Network signalling, channel activity and SafetyNET broadcasts.</div></div>
     {native&&<div className="sn-feed">
       <span className="sn-dot" data-listening={!!locked&&!native.error&&!error}/>
-      <b>{error?'Inbox unavailable':!native.available?'STD-C worker unavailable':!freq?'No STD-C preset':native.error||(!native.inBand?'Outside RX':!s.active?'Receiver idle':locked?'STD-C synchronized':'Searching for STD-C')}</b>
+      <b data-health={error||native.error?'bad':locked?'good':native.last&&s.status==='Receiving'?'warn':undefined}>{error?'Inbox unavailable':!native.available?'STD-C worker unavailable':!freq?'No STD-C preset':native.error||(!native.inBand?'Outside RX':s.status!=='Receiving'?'Receiver idle':locked?'STD-C synchronized':native.last?'STD-C sync lost':'Searching for STD-C')}</b>
       {freq&&<small>{freq/1e6} MHz · {native.frames||0} frames · {native.packets||0} valid packets</small>}
       {native.last>0&&<small>Frame {native.number} · Sync {native.sync}/128 · {native.offset} Hz · {utc(native.last)}</small>}
     </div>}

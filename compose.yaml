@@ -8,6 +8,7 @@ services:
     init: true
     restart: unless-stopped
     environment:
+      INMAR_HTTPS_ORIGIN: "${INMAR_HTTPS_ORIGIN:-}"
       INMAR_BIND_IP: "${INMAR_BIND_IP:-127.0.0.1}"
     ports:
       - "${INMAR_BIND_IP:-127.0.0.1}:8787:8787"

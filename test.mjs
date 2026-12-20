@@ -436,3 +436,6 @@ import './tests/decoder-stats.mjs'
  assert.deepEqual(setColumns(prefs,rows,0,1).lengths,[2,1,3])
  assert.equal(setColumns(prefs,rows,0,6),prefs)
 }
+await import('./tests/aiming.mjs')
+await import('./tests/pluto.mjs')
+await import('./tests/health.mjs')

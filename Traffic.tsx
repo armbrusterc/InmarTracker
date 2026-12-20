@@ -38,7 +38,7 @@ export const Traffic=React.memo(function Traffic({s,send}){
      select(t.id)
      await ctx.resume()
      if(current.current!==v)return
-     const socket=v.socket=new WebSocket('ws://'+location.host+'/voice?rx='+t.rx)
+     const socket=v.socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/voice?rx='+t.rx)
      socket.binaryType='arraybuffer'
      let next=0
      const waiting=()=>show(t.id+' · waiting for voice frames')

@@ -1,5 +1,7 @@
 export const xtrRate=2400000
 export const xtrGains=[90,140,190,240,290,340,420]
+export const networkPluto={rate:6000000,bw:6000000,rxBuffer:1048576}
+export const plutoBuffers=[65536,131072,262144,524288,1048576,2097152]
 export const presets={
   xtr:{name:'SMArTee XTR · bridge',rate:xtrRate,gain:190,bw:0},
   rtl_tcp:{name:'RTL_TCP · network',selector:'localhost:1234',rate:xtrRate,gain:197,bw:0,ppm:0},
@@ -14,9 +16,10 @@ export const toBin=(hz,center,rate=xtrRate)=>Math.round(((hz-center)/rate+.5)*ff
 export const span=({rate=xtrRate,bw=0}={})=>Math.min(rate,bw||rate)
 export function tuning(q,drivers){
   const device=q.get('device')||'xtr'
-  const rate=Number(q.get('rate')??presets[device]?.rate??xtrRate)
-  const gain=Number(q.get('gain')),hz=Number(q.get('hz')),bw=Number(q.get('bw')??0)
   const selector=(q.get('selector')||'').trim(),agc=q.get('agc')==='1'
+  const network=device==='plutosdr'&&selector.startsWith('ip:')
+  const rate=Number(q.get('rate')??(network?networkPluto.rate:presets[device]?.rate??xtrRate))
+  const gain=Number(q.get('gain')),hz=Number(q.get('hz')),bw=Number(q.get('bw')??0)
   if(![rate,gain,hz,bw].every(Number.isSafeInteger)||hz<1530000000||hz>1610000000||
      rate<1000000||rate>61440000||bw<0||bw>61440000||gain< -1000||gain>1200)
     throw Error('Check frequency, sample rate, bandwidth and gain')
@@ -35,8 +38,15 @@ export function tuning(q,drivers){
     if(selector&&!/^[a-zA-Z0-9.:_-]{1,120}$/.test(selector))throw Error('Provide a device serial or Pluto URI')
     if(device==='plutosdr'&&selector&&!/^(usb|ip):.+/.test(selector))throw Error('Pluto URI must start with usb: or ip:')
   }
+  if(device==='plutosdr'&&(network||q.has('rxBuffer'))){
+    const rxBuffer=Number(q.get('rxBuffer')??networkPluto.rxBuffer)
+    if(!plutoBuffers.includes(rxBuffer))throw Error('Invalid Pluto RX buffer size')
+    return {device,rate,bw,gain,hz,selector,agc,rxBuffer}
+  }
   return {device,rate,bw,gain,hz,selector,agc}
 }
 export function startPath(s,hz=s.hz){
-  return 'start?'+new URLSearchParams({hz,gain:s.gain,device:s.device,rate:s.rate,bw:s.bw,selector:s.selector,agc:s.agc?'1':'0',ppm:s.ppm??0})
+  const params=new URLSearchParams({hz,gain:s.gain,device:s.device,rate:s.rate,bw:s.bw,selector:s.selector,agc:s.agc?'1':'0',ppm:s.ppm??0})
+  if(s.device==='plutosdr'&&s.rxBuffer!=null)params.set('rxBuffer',s.rxBuffer)
+  return 'start?'+params
 }

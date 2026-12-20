@@ -1,3 +1,4 @@
+import {Aim} from './Aim'
 import {profiles,centerFor} from './profiles.mjs'
 import {driveIssue,targetIssue} from './pointing.mjs'
 import {Profile} from './Profile'
@@ -49,7 +50,8 @@ function Form({site,save,cancel,revealed,reveal}){
  </form>
 }
 
-export function Station({s,send}){
+export function Station({s,send,frames,focus,active}){
+ const [aim,setAim]=useState(null)
  const {site,orbit,drive}=s
  const [editing,setEditing]=useState(!site.configured)
  const [shown,reveal]=useState(false)
@@ -68,6 +70,8 @@ export function Station({s,send}){
  }
  const visible=orbit.all.filter(t=>t.visible)
  const target=selected===null?(visible.find(t=>t.id===s.profile)||visible[0]):visible.find(t=>t.id===selected)
+ const allowAim=active&&target&&!editing&&!drive.moving&&!s.busy&&!s.handoff?.id
+ React.useEffect(()=>{if(!allowAim||target?.id!==aim)setAim(null)},[allowAim,target?.id,aim])
  const ready=Number.isFinite(drive.az)&&Number.isFinite(drive.el)
  const blocked=driveIssue(drive)||targetIssue(target)||(editing?'Close station settings to point the dish.':s.busy?'Drive command pending.':s.switching?'Receiver is switching bands.':'')
  const canPoint=!blocked
@@ -100,6 +104,8 @@ export function Station({s,send}){
  {visible.map(t=><option key={t.id} value={t.id}>{name(t)}</option>)}</select></label>
  <div><small>Target AZ true</small><strong>{target?deg(target.az):'—'}</strong></div>
  <div><small>EL</small><strong>{target?deg(target.el):'—'}</strong></div>
+ <button disabled={!allowAim} onClick={()=>{confirmTarget(null);setAim(target.id)}}>Aim assist</button>
+ {allowAim&&aim===target.id&&<Aim {...{s,target,frames,focus}} title={name(target)} close={()=>setAim(null)}/>}
  {site.driveEnabled?<><div><small>Actual</small><code>{ready?angles(drive):drive.error||'Connecting…'}</code></div>
  <button disabled={!canPoint} title={blocked||'Review target before moving'} onClick={()=>{report('');confirmTarget(target.id)}}>
  {drive.moving?'Moving…':s.busy?'Sending…':'Point dish'}</button>

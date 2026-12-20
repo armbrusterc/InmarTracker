@@ -14,6 +14,7 @@
 #include <io.h>
 #include <fcntl.h>
 #endif
+#include "pluto-rx.h"
 using namespace SoapySDR;
 constexpr int RX=SOAPY_SDR_RX;
 int main(int argc,char** argv) try {
@@ -25,7 +26,10 @@ int main(int argc,char** argv) try {
         for(auto &[name,_]:Registry::listMakeFunctions())puts(name.c_str());
         return 0;
     }
-    if(argc!=6)return 2;
+    if(argc!=6&&argc!=7)return 2;
+    const size_t frames=argc==7?std::stoul(argv[6]):0;
+    if(frames&&(frames<65536||frames>2097152||(frames&(frames-1))||
+        std::string(argv[1]).find("driver=plutosdr")!=0))return 2;
     const double rate=std::stod(argv[2]),hz=std::stod(argv[3]),bw=std::stod(argv[4]);
     auto release=[](Device* d){Device::unmake(d);};
     std::unique_ptr<Device,decltype(release)> dev(Device::make(std::string(argv[1])),release);
@@ -41,17 +45,27 @@ int main(int argc,char** argv) try {
         dev->setGain(RX,0,std::stod(argv[5]));
     }
     const double actual=dev->getSampleRate(RX,0);
-    if(!std::isfinite(actual)||std::abs(actual-rate)>.5)
+    if(!std::isfinite(actual)||std::abs(actual-rate)>(frames?1.:.5))
         throw std::runtime_error("Device returned "+std::to_string(actual)+" samples/s; select a supported rate");
-    auto stream=dev->setupStream(RX,SOAPY_SDR_CF32,{0});
+    PlutoStatus monitor(frames?KwargsFromString(argv[1])["uri"]:"");
+    const int baseline=monitor.read();
+    Kwargs options;
+    if(frames)options["bufflen"]=std::to_string(frames);
+    auto stream=dev->setupStream(RX,SOAPY_SDR_CF32,{0},options);
+    if(frames&&stream&&dev->getStreamMTU(stream)!=frames){
+        dev->closeStream(stream);
+        throw std::runtime_error("Pluto driver did not honor bufflen. Update SoapyPlutoSDR.");
+    }
     if(!stream)throw std::runtime_error("Cannot create CF32 receive stream");
     const size_t n=std::clamp<size_t>(dev->getStreamMTU(stream),4096,65536);
-    std::vector<float> samples(n*2);
+    std::vector<float> samples(frames?0:n*2);
     void* ptr=samples.data();
     int result=dev->activateStream(stream);
     if(result<0)throw std::runtime_error(SoapySDR::errToStr(result));
     int timeouts=0;
-    while(true){
+    if(frames){
+        result=bufferedRx(*dev,stream,frames,monitor,baseline);
+    }else while(true){
         int flags=0;
         long long ns=0;
         result=dev->readStream(stream,&ptr,n,flags,ns,500000);

@@ -1,3 +1,4 @@
+import {receiverHealth} from './health.mjs'
 import {receiverState} from './receiver-state.mjs'
 import {randomBytes} from 'node:crypto'
 import {paidFlights} from './paid-flights.mjs'
@@ -175,7 +176,8 @@ async function sharedLayouts(req,res){
   }
   res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(layouts))
 }
-function state(){broadcast(JSON.stringify({version,receiverSources:receiver.sources,receiverError:receiver.error,enrichment:{provider:paid.status(),enabled:observations.autoEnrich===true,...enrichment.status(settings.profile,air.history.list())},layoutRevision:layouts.revision,autoAero:{enabled:observations.autoAero!==false,...automatic?.snapshot()},handoff:handoff.snapshot(),libacars:fans.status(),fansStats:fans.snapshot(),voiceStats:voiceStats(),catalog:bank().catalog().filter(([id])=>!heard().some(r=>r.fromU===id)),manual:bank().visible(settings),analysis:analysisKey===logKey()?analysis?.snapshot():null,unknown:scan.snapshot(),probe:probeKey===logKey()?probe?.snapshot():null,network,heard:heard(),saveError:trackerError||saveError||flightStore.error,frequencies:bank().plan(frequencies(settings.profile,heard())),homeHz,switching,site:publicSite(cfg),orbit:orbits.snapshot(),air:air.snapshot(),available,drive,status,...settings,drivers,retryAt,aero:aero?.snapshot(),active:!!rx,busy}))}
+let rxStats,health
+function state(){broadcast(JSON.stringify({version,rxStats,health:rx?health?.snapshot():undefined,receiverSources:receiver.sources,receiverError:receiver.error,enrichment:{provider:paid.status(),enabled:observations.autoEnrich===true,...enrichment.status(settings.profile,air.history.list())},layoutRevision:layouts.revision,autoAero:{enabled:observations.autoAero!==false,...automatic?.snapshot()},handoff:handoff.snapshot(),libacars:fans.status(),fansStats:fans.snapshot(),voiceStats:voiceStats(),catalog:bank().catalog().filter(([id])=>!heard().some(r=>r.fromU===id)),manual:bank().visible(settings),analysis:analysisKey===logKey()?analysis?.snapshot():null,unknown:scan.snapshot(),probe:probeKey===logKey()?probe?.snapshot():null,network,heard:heard(),saveError:trackerError||saveError||flightStore.error,frequencies:bank().plan(frequencies(settings.profile,heard())),homeHz,switching,site:publicSite(cfg),orbit:orbits.snapshot(),air:air.snapshot(),available,drive,status,...settings,drivers,retryAt,aero:aero?.snapshot(),active:!!rx,busy}))}
 const handoff=arrival()
 let generation=0,command=0
 function cancelTune(reason){
@@ -260,12 +262,16 @@ async function saveStation(req){
   state()
 }
 async function start(){
+  health=receiverHealth(bytesPerSecond(settings),1000*(settings.rxBuffer||0)/settings.rate)
+  rxStats=settings.rxBuffer?{timeouts:0,retries:0,stalls:0,dropped:0}:undefined
   bank().reset()
   scan=survey(bank().identify)
   const controller=rx=new AbortController()
   const log=makeLog()
   try{
-    await reconnect(controller.signal,signal=>stream(signal,log),(message,deadline=0)=>{
+    await reconnect(controller.signal,signal=>stream(signal,log,health),(message,deadline=0)=>{
+      health.reset()
+      if(deadline&&rxStats)rxStats.retries++
       status=message;retryAt=deadline;state()
     })
   }catch(e){status=e.message}
@@ -284,7 +290,7 @@ function learningBlock(){
     return 'Check dish pointing and RX profile'
   return ''
 }
-async function stream(signal,log){
+async function stream(signal,log,meter){
   const controller=new AbortController()
   const release=()=>controller.abort()
   signal.addEventListener('abort',release,{once:true})
@@ -351,9 +357,17 @@ async function stream(signal,log){
       pending=pending.subarray(frameBytes)
     }
   })
+  let watchdogError
+  const watchdog=setInterval(()=>{
+    if(!controller.signal.aborted&&meter.tick()){
+      watchdogError=Object.assign(Error('RX throughput '+meter.snapshot().percent+'% · watchdog restart'),{code:'ETIMEDOUT'})
+      controller.abort()
+    }
+  },1000)
   try{
     aero={snapshot:()=>log.snapshot(false)}
     await acquire(cfg,settings,b=>{
+      meter.feed(b.length)
       if(fft.stdin.writableLength>bytesPerSecond(settings))throw Error('DSP overloaded')
       fft.stdin.write(b)
       stdc?.feed(b)
@@ -372,9 +386,13 @@ async function stream(signal,log){
       }
       iqTail=aligned.subarray(end)
       feedVoice(b)
-    },controller.signal)
-  }catch(e){throw failure?Error(failure):e}
-  finally{
+    },controller.signal,rxStats)
+    if(watchdogError)throw watchdogError
+  }catch(e){
+    if(watchdogError)throw watchdogError
+    throw failure?Error(failure):e
+  }finally{
+    clearInterval(watchdog)
     signal.removeEventListener('abort',release)
     for(const t of air.tracks)t.db=null
     if(analysis?.snapshot().running)analysis.stop('Receiver interrupted')
@@ -385,6 +403,11 @@ async function stream(signal,log){
   }
 }
 const container=process.env.INMAR_CONTAINER==='1'
+// A TLS proxy must preserve the original Host and Origin for both HTTP and WS.
+const secureOrigin=process.env.INMAR_HTTPS_ORIGIN
+const proxy=secureOrigin?new URL(secureOrigin):null
+if(proxy&&(proxy.protocol!=='https:'||proxy.origin!==secureOrigin))
+ throw Error('INMAR_HTTPS_ORIGIN must be an exact HTTPS origin without a trailing slash')
 function serve(address,ready){
  const bind=container?process.env.INMAR_BIND_IP||'127.0.0.1':'127.0.0.1'
  const wildcard=bind==='0.0.0.0'
@@ -406,9 +429,10 @@ function serve(address,ready){
  // literal LAN host and port, never arbitrary DNS names or forwarded headers.
  const allowedHost=host=>hosts.has(host)||(wildcard&&typeof host==='string'&&
    host.endsWith(':'+port)&&privateIP(host.slice(0,host.lastIndexOf(':'))))
+ const originFor=host=>proxy&&host===proxy.host?secureOrigin:allowedHost(host)?'http://'+host:null
  const server=http.createServer(async(req,res)=>{
-   const host=req.headers.host,origin='http://'+host
-   if(!allowedHost(host)){res.writeHead(403).end();return}
+   const host=req.headers.host,origin=originFor(host)
+   if(!origin){res.writeHead(403).end();return}
    if(req.method==='GET'&&['/stdc','/safetynet','/safetynet/stats'].includes(req.url)){
      const native={...stdcChannel(settings),...stdc?.info}
      const body=req.url==='/safetynet/stats'?{...native,count:safetyNet.count()}:{...safetyNet.snapshot(),native,...(req.url==='/stdc'&&{monitor:stdcMonitor().snapshot()})}
@@ -427,7 +451,7 @@ function serve(address,ready){
    }
    if(req.method==='GET'&&['/','/ui.js'].includes(req.url)){
      res.setHeader('Content-Type',req.url==='/'?'text/html; charset=utf-8':'text/javascript')
-     res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; connect-src 'self' ws://"+host)
+     res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; connect-src 'self' "+origin.replace(/^http/,'ws'))
      res.end(req.url==='/'?html:js);return
    }
    if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-station']!=='1'){res.writeHead(403).end();return}
@@ -457,7 +481,7 @@ function serve(address,ready){
          return
        }
        case '/flight-provider':{
-         if(!['127.0.0.1:'+port,'localhost:'+port].includes(host))throw Error('Configure on the station at 127.0.0.1')
+         if(origin===secureOrigin||!['127.0.0.1:'+port,'localhost:'+port].includes(host))throw Error('Configure on the station at 127.0.0.1')
          let body=''
          for await(const chunk of req){
            body+=chunk
@@ -613,7 +637,7 @@ function serve(address,ready){
    }catch(e){res.writeHead(409).end(e.message)}
  })
  server.on('upgrade',(req,socket,head)=>{
-   if(!allowedHost(req.headers.host)||req.headers.origin!=='http://'+req.headers.host)return socket.destroy()
+   if(!req.headers.origin||req.headers.origin!==originFor(req.headers.host))return socket.destroy()
    if(req.url.startsWith('/voice?'))return listen(req,socket,head,settings.hz,air.tracks,status==='Receiving',settings)
    wss.handleUpgrade(req,socket,head,()=>state())
  })

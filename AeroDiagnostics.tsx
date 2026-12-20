@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {aeroHealth} from './health.mjs'
 import React from 'react'
 import {Box,Facts} from './StdcPanels'
 
@@ -21,9 +22,11 @@ export function AeroHeader({s,send}){
 }
 export function AeroDiagnostics({s}){
  const a=s.aero??{}, d=a.diagnostics??{}, channels=a.channels??[], f=s.fansStats??{}, v=s.voiceStats??{}
+ const health=aeroHealth(a,s.status==='Receiving')
  return <>
- <Box id="aeroDiag" tools={<small>Current band</small>}>
+ <Box id="aeroDiag" tools={<small data-health={health.level}>{health.label}</small>}>
   <Facts entries={[
+   ['Last unit',health.age===null?'—':health.age+'s ago'],['RX offset',a.offset==null?'—':a.offset+' Hz'],
    ['Workers',a.workers??0],['Live P',channels.filter(c=>c.live).length],
    ['Confirmed P',channels.filter(c=>c.confirmed).length],['Valid units',units(channels)],
    ...[600,1200,10500].map(rate=>[rate+' bps',units(channels.filter(c=>c.rate===rate))]),

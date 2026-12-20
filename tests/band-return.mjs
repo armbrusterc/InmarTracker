@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import net from 'node:net'
+import http from 'node:http'
 import {once} from 'node:events'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -54,6 +55,7 @@ try{
   fs.copyFileSync(fft,path.join(dir,fft))
   const env={...process.env}
   env.INMAR_DATA_DIR='.'
+  env.INMAR_HTTPS_ORIGIN='https://aim.test'
   env.INMAR_RESUME='sample.json'
   fs.writeFileSync(dir+'/sample.json',JSON.stringify({hz:1545500000,gain:190,air:{aircraft:[
     {kind:'ACARS',reg:'N123AB',body:'Sample',time:1}
@@ -64,6 +66,19 @@ try{
   child=spawn(process.execPath,['server.mjs'],{cwd:dir,env,stdio:['ignore','pipe','inherit']})
   await once(child.stdout,'data',{signal:AbortSignal.timeout(10000)})
   const origin='http://127.0.0.1:'+port
+  // Simulate a local HTTPS reverse proxy that preserves the browser Host.
+  const proxyGet=host=>new Promise((resolve,reject)=>{
+    http.get(origin,{headers:{host}},r=>{r.resume();resolve(r)}).on('error',reject)
+  })
+  const proxied=await proxyGet('aim.test')
+  assert.equal(proxied.statusCode,200)
+  assert.match(proxied.headers['content-security-policy'],/wss:\/\/aim\.test/)
+  assert.equal((await proxyGet('other.test')).statusCode,403)
+  const socketFor=scheme=>new WS('ws://127.0.0.1:'+port,{origin:scheme+'://aim.test',headers:{Host:'aim.test'}})
+  const secure=socketFor('https')
+  await once(secure,'open',{signal:AbortSignal.timeout(3000)})
+  secure.close()
+  await once(socketFor('http'),'error',{signal:AbortSignal.timeout(3000)})
   async function post(route,body){
     const r=await fetch(origin+'/'+route,{method:'POST',body:JSON.stringify(body),headers:{origin,'X-Station':'1'}})
     assert.equal(r.status,200,await r.text())
