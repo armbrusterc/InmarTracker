@@ -14,7 +14,15 @@ export const fftSize=rate=>Math.min(65536,Math.max(4096,2**Math.ceil(Math.log2(r
 export const binHz=(bin,center,rate=xtrRate)=>center+(bin/fftSize(rate)-.5)*rate
 export const toBin=(hz,center,rate=xtrRate)=>Math.round(((hz-center)/rate+.5)*fftSize(rate))
 export const span=({rate=xtrRate,bw=0}={})=>Math.min(rate,bw||rate)
+export function parseMskPpm(value){
+  if(value==null||value==='auto')return undefined
+  if(!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(String(value))||Math.abs(Number(value))>20)
+    throw Error('Aero correction must be between −20 and +20 ppm')
+  return Number(value)
+}
 export function tuning(q,drivers){
+  const mskPpm=parseMskPpm(q.get('mskPpm'))
+  const correction=mskPpm==null?{}:{mskPpm}
   const device=q.get('device')||'xtr'
   const selector=(q.get('selector')||'').trim(),agc=q.get('agc')==='1'
   const network=device==='plutosdr'&&selector.startsWith('ip:')
@@ -29,7 +37,7 @@ export function tuning(q,drivers){
     if(extra!==undefined||host.length>253||!host.split('.').every(part=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(part))||
        !/^\d{1,5}$/.test(port)||+port<1||+port>65535)throw Error('Enter an RTL_TCP hostname or IPv4 address with optional port (1–65535)')
     if(rate>3200000||bw||!Number.isInteger(ppm)||Math.abs(ppm)>1000)throw Error('RTL_TCP requires 1–3.2 MS/s, zero RF bandwidth and integer PPM within ±1000')
-    return {device,rate,bw,gain,hz,selector,agc,ppm}
+    return {device,rate,bw,gain,hz,selector,agc,ppm,...correction}
   }
   if(device==='xtr'){
     if(rate!==xtrRate||bw||agc||selector||!xtrGains.includes(gain))throw Error('Invalid XTR settings')
@@ -41,12 +49,13 @@ export function tuning(q,drivers){
   if(device==='plutosdr'&&(network||q.has('rxBuffer'))){
     const rxBuffer=Number(q.get('rxBuffer')??networkPluto.rxBuffer)
     if(!plutoBuffers.includes(rxBuffer))throw Error('Invalid Pluto RX buffer size')
-    return {device,rate,bw,gain,hz,selector,agc,rxBuffer}
+    return {device,rate,bw,gain,hz,selector,agc,rxBuffer,...correction}
   }
-  return {device,rate,bw,gain,hz,selector,agc}
+  return {device,rate,bw,gain,hz,selector,agc,...correction}
 }
 export function startPath(s,hz=s.hz){
   const params=new URLSearchParams({hz,gain:s.gain,device:s.device,rate:s.rate,bw:s.bw,selector:s.selector,agc:s.agc?'1':'0',ppm:s.ppm??0})
   if(s.device==='plutosdr'&&s.rxBuffer!=null)params.set('rxBuffer',s.rxBuffer)
+  if(s.mskPpm!=null)params.set('mskPpm',s.mskPpm)
   return 'start?'+params
 }

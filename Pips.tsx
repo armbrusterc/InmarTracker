@@ -1,3 +1,4 @@
+import {rfPosition} from './offset.mjs'
 import {usePacketFilter} from './PacketFilter'
 import {useVisible} from './Layout'
 import {peakColor} from './Peaks'
@@ -19,7 +20,7 @@ function Markers({s,items,focus,highlight}){
  const live=[...(s.aero?.channels||[]).filter(c=>c.live),...items.filter(t=>Math.abs(t.freq-s.hz)<s.rate/2)]
    .sort((a,b)=>a.freq-b.freq)
  const colorFor=c=>c.name?peakColor(c.name):pColor(label(c.freq,s.frequencies))
- const xs=live.map(c=>width*((c.freq-s.hz)/s.rate+.5))
+ const xs=live.map(c=>width*((rfPosition(c,s.aero?.offset)-s.hz)/s.rate+.5))
  const marks=placePips(xs,width)
  const height=marks.length?52+22*Math.max(...marks.map(m=>m.row)):0
  return <div ref={box} className="pips" style={{height}} onClick={e=>e.stopPropagation()} onMouseMove={e=>e.stopPropagation()}>

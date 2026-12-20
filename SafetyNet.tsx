@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {useSort} from './Sort'
 import {StdcPanels} from './StdcPanels'
 import {Dashboard,Panel,Grip} from './Layout'
 import {PaneTitle} from './PaneTitle'
@@ -81,6 +82,7 @@ export function SafetyNet({s,send,err}){
    void poll()
    return ()=>{controller.abort();clearTimeout(timer)}
  },[])
+ const broadcasts=useSort({RX:'lastSeen',Priority:'priority',Service:'service',Area:r=>r.region?.label??r.area,Count:'count'})
  const messages=inbox?.rows??[]
  const phrase=search.trim().toLowerCase()
  const rows=messages.filter(r=>(!priority||r.priority===priority)&&(!phrase||
@@ -120,7 +122,8 @@ export function SafetyNet({s,send,err}){
           <option value="">All priorities</option>{priorityOptions.map(p=><option key={p}>{p}</option>)}
         </select>
       </div>
-      {!!rows.length&&<ul className="sn-rows">{rows.map(r=><li key={r.id}>
+      {broadcasts.bar}
+      {!!rows.length&&<ul className="sn-rows">{broadcasts.rows(rows).map(r=><li key={r.id}>
         <button type="button" aria-pressed={r.id===row?.id} onClick={()=>select(r.id)}>
           <span><Priority value={r.priority}/><time dateTime={new Date(r.lastSeen).toISOString()}>{utc(r.lastSeen).slice(11)}</time></span>
           <strong>{r.service}</strong><small>{r.region?.label??r.area}{r.count>1&&' · '+r.count+' receptions'}</small>

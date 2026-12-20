@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {aeroHealth} from './health.mjs'
+import {Drift} from './Drift'
 import React from 'react'
 import {Box,Facts} from './StdcPanels'
 
@@ -20,7 +21,7 @@ export function AeroHeader({s,send}){
   {!!s.homeHz&&<button disabled={s.switching} onClick={()=>send('return')}>Return to {s.homeHz/1e6} MHz</button>}
  </section>
 }
-export function AeroDiagnostics({s}){
+export function AeroDiagnostics({s,send}){
  const a=s.aero??{}, d=a.diagnostics??{}, channels=a.channels??[], f=s.fansStats??{}, v=s.voiceStats??{}
  const health=aeroHealth(a,s.status==='Receiving')
  return <>
@@ -34,6 +35,7 @@ export function AeroDiagnostics({s}){
    ['C grants',a.cTotal??0],['T grants',a.tTotal??0],
    ['Tests queued',s.autoAero?.enabled?s.autoAero.queued??0:'Off']
   ]}/>
+  <Drift s={s} send={send}/>
   {a.error&&<p>{a.error}</p>}
  </Box>
  <Box id="fansDiag" tools={<small>Session · {s.libacars}</small>}>

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {useSort} from './Sort'
 import {Terminals} from './Terminals'
 import {useVisible} from './Layout'
 import React,{useState} from 'react'
@@ -22,6 +23,10 @@ export function Facts({entries}){
 }
 function Empty({children}){return <div className="sn-empty">{children}</div>}
 export function StdcPanels({monitor,native}){
+ const packets=useSort({RX:'time',Type:'type',Name:'name',Terminal:'terminal',MES:'mes',Frame:'frame',Bytes:'bytes',Check:r=>r.ok?'OK':'Bad'})
+ const stationSort=useSort({RX:'last',LES:'les',Role:r=>r.role||'LES',MHz:'mhz',Services:r=>r.services.join(' '),Hits:'hits'})
+ const channelSort=useSort({RX:'last',MHz:'hz',Link:'link',LES:'les',Source:'source',Hits:'hits'})
+ const activitySort=useSort({'Packet type':'type','60 s':'minute',Total:'total',RX:'last'},'Total',-1)
  const [selected,select]=useState('')
  const visible=useVisible('terminals')
  const [filter,choose]=useState('all')
@@ -38,7 +43,7 @@ export function StdcPanels({monitor,native}){
   <button aria-pressed={!!paused} onClick={()=>freeze(paused?null:log)}>{paused?'Resume':'Pause'}</button>
  </>}>
  {!rows.length&&<Empty>{log.length?'No matching packets in the latest 200.':'Waiting for STD-C frames.'}</Empty>}
- {rows.map(row=><div className="std-entry" key={row.id} data-quality={!row.ok?'bad':row.result?'egc':'valid'}>
+ {packets.bar}{packets.rows(rows).map(row=><div className="std-entry" key={row.id} data-quality={!row.ok?'bad':row.result?'egc':'valid'}>
   <div><time>{utc(row.time)}</time> <b>{row.type}</b> {row.name} {row.mes&&(visible?<button className="mes-link" onClick={()=>{
     select(row.mes)
     document.querySelector('[data-panel="terminals"]')?.scrollIntoView({block:'nearest'})
@@ -63,21 +68,21 @@ export function StdcPanels({monitor,native}){
  </Box>
  <Box id="stations" tools={<small>{stations.length} observed</small>}>
  {!stations.length&&<Empty>Waiting for station announcements.</Empty>}
- {stations.map(r=><div className="std-entry" key={r.les}>
+ {stationSort.bar}{stationSort.rows(stations).map(r=><div className="std-entry" key={r.les}>
  <div><b>{r.les}</b> · {r.role||'LES'} {r.mhz&&'· '+r.mhz}</div>
  <div>{r.services.join(' · ')||'No service flags'}</div>
  <small>{utc(r.last)} UTC · {r.hits} observations</small></div>)}
  </Box>
  <Box id="frequencies" tools={<small>{channels.length} observed</small>}>
  {!channels.length&&<Empty>Waiting for channel information.</Empty>}
- {channels.map(r=><div className="std-entry" key={r.hz+'-'+r.les}>
+ {channelSort.bar}{channelSort.rows(channels).map(r=><div className="std-entry" key={r.hz+'-'+r.les}>
  <div><b>{(r.hz/1e6).toFixed(4)} MHz</b> · {r.link}</div>
  <small>{r.les} · {r.source} · {utc(r.last)} UTC · ×{r.hits}</small></div>)}
  </Box>
  <Box id="activity">
  {!activity.length?<Empty>Waiting for valid packets.</Empty>:
- <table className="std-activity"><thead><tr><th>Packet type</th><th>60 s</th><th>Total</th></tr></thead>
- <tbody>{activity.map(a=><tr key={a.type}><td><b>{a.type}</b> {a.name}</td><td>{a.minute}</td><td>{a.total}</td></tr>)}</tbody></table>}
+ <table className="std-activity">{activitySort.head}
+ <tbody>{activitySort.rows(activity).map(a=><tr key={a.type}><td><b>{a.type}</b> {a.name}</td><td>{a.minute}</td><td>{a.total}</td><td>{a.last?utc(a.last):'—'}</td></tr>)}</tbody></table>}
  </Box>
  </>
 }

@@ -8,7 +8,7 @@ export function registry(data={},changed=()=>{}){
   data.m??=0
   data.u??=0
   data.c??=0
-  const levels=new Map()
+  const levels=new Map(),received=new Map()
   function add(freq,preferred){
     if(!Number.isFinite(freq)||freq<1400000000||freq>1700000000)throw Error('Invalid tracker frequency')
     freq=Math.round(freq)
@@ -29,6 +29,7 @@ export function registry(data={},changed=()=>{}){
     if(!row)throw Error('Unknown tracker')
     row.removed=true
     levels.delete(id)
+    received.delete(id)
     changed()
   }
   function visible(s){
@@ -36,7 +37,7 @@ export function registry(data={},changed=()=>{}){
     return manual.filter(t=>!t.removed).map(t=>{
       const i=toBin(t.freq,s.hz,s.rate)
       if(i<0||i>=n)return null
-      return {id:t.id,i,freq:t.freq,...levels.get(t.id)}
+      return {id:t.id,i,freq:t.freq,...(received.has(t.id)?{last:received.get(t.id)}:{}),...levels.get(t.id)}
     }).filter(Boolean).sort((a,b)=>a.id-b.id)
   }
   function measure(bins,s){
@@ -45,10 +46,12 @@ export function registry(data={},changed=()=>{}){
     if(!rows.length)return
     const n=bins.length,radius=Math.max(1,Math.round(3500*n/s.rate))
     const floor=Array.from({length:101},(_,i)=>bins[Math.floor((i+.5)*n/101)]).sort((a,b)=>a-b)[50]
+    const now=Date.now()
     for(const {id,i} of rows){
       let k=i
       for(let j=Math.max(0,i-radius);j<=Math.min(n-1,i+radius);j++)if(bins[j]>bins[k])k=j
       const level=bins[k]-floor
+      if(level>6)received.set(id,now)
       if(level>6)levels.set(id,{i:k,level,freq:Math.round(binHz(k,s.hz,s.rate))})
       else levels.set(id,{level})
     }

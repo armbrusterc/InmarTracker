@@ -1,8 +1,9 @@
+import {Drift} from './Drift'
 import React,{useState} from 'react'
 import {networkPluto,plutoBuffers,presets,defaults,startPath,xtrGains} from './tuning.mjs'
 
 export function Receiver({s,send}){
-  const [form,edit]=useState({...defaults,device:s.device,selector:s.selector,hz:s.hz,rate:s.rate,bw:s.bw,gain:s.gain,agc:s.agc,rxBuffer:s.rxBuffer,ppm:s.ppm??0})
+  const [form,edit]=useState({...defaults,device:s.device,selector:s.selector,hz:s.hz,rate:s.rate,bw:s.bw,gain:s.gain,agc:s.agc,mskPpm:s.mskPpm,rxBuffer:s.rxBuffer,ppm:s.ppm??0})
   const [saved,mark]=useState(false)
   const set=patch=>{mark(false);edit(v=>({...v,...patch}))}
   const drivers=s.drivers||[]
@@ -20,7 +21,7 @@ export function Receiver({s,send}){
   return <section className="receiver">
     <label>RX source<select value={form.device} disabled={s.active} onChange={e=>{
       const device=e.target.value
-      set({rxBuffer:undefined,...(s.receiverSources?.[device]??{...defaults,gain:200,...presets[device],device,hz:device==='plutosdr'||device==='hackrf'?1544500000:form.hz})})
+      set({mskPpm:undefined,rxBuffer:undefined,...(s.receiverSources?.[device]??{...defaults,gain:200,...presets[device],device,hz:device==='plutosdr'||device==='hackrf'?1544500000:form.hz})})
     }}>{options.map(id=>{
       const missing=id!=='xtr'&&id!=='rtl_tcp'&&!drivers.includes(id)
       return <option key={id} value={id} disabled={missing}>{presets[id]?.name||id}{missing?' · driver missing':''}</option>
@@ -33,7 +34,10 @@ export function Receiver({s,send}){
       {!network&&<option value="">Driver default</option>}
       {plutoBuffers.map(size=><option key={size} value={size}>{size.toLocaleString('en-US')}{size===2097152?' · experimental':''}</option>)}
     </select></label>}
-    {tcp&&<label>Correction PPM<input type="number" step="1" value={form.ppm} disabled={s.active} onChange={e=>set({ppm:+e.target.value})}/></label>}
+    {!s.active&&<label title="600 / 1,200 bps Aero only. Leave blank for automatic correction.">MSK ppm
+      <input type="number" min="-20" max="20" step="any" placeholder="Auto" value={form.mskPpm??''}
+       onChange={e=>set({mskPpm:e.target.value===''?undefined:Number(e.target.value)})}/></label>}
+    {tcp&&<label>Hardware PPM<input type="number" step="1" value={form.ppm} disabled={s.active} onChange={e=>set({ppm:+e.target.value})}/></label>}
     {!xtr&&!tcp&&<label>RF BW MHz · 0 auto<input type="number" step="any" min="0" value={form.bw/1e6} disabled={s.active} onChange={e=>set({bw:Math.round(+e.target.value*1e6)})}/></label>}
     <label>Gain dB{xtr?<select value={form.gain} disabled={s.active} onChange={e=>set({gain:+e.target.value})}>{xtrGains.map(g=><option key={g} value={g}>{g/10}</option>)}</select>:
       <input type="number" step=".1" value={form.gain/10} disabled={s.active||form.agc} onChange={e=>set({gain:Math.round(+e.target.value*10)})}/>}</label>
@@ -50,6 +54,7 @@ export function Receiver({s,send}){
       {' · '}HW overflow {['clear at last check','detected','unknown (flag already set)'][stats.overflow]??'unavailable'}
       {' · '}{stats.dropped} known lost samples · {stats.stalls} stalls · {stats.timeouts} timeouts · {stats.retries} retries
     </small>}
+    <Drift s={s} send={send}/>
   </section>
 }
 

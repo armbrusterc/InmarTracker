@@ -98,6 +98,7 @@ export function monitorStdc(now=Date.now,registry){
    }
    const entry=traffic.get(t)??{type,name,total:0,recent:[]}
    entry.total++
+   entry.last=time
    entry.recent.push(time)
    if(entry.recent.length>2048)entry.recent.shift()
    traffic.set(t,entry)
@@ -108,7 +109,7 @@ export function monitorStdc(now=Date.now,registry){
  }
  function snapshot(){
   const cutoff=now()-60000
-  const activity=Array.from(traffic.values(),({type,name,total,recent})=>({type,name,total,minute:recent.filter(t=>t>cutoff).length}))
+  const activity=Array.from(traffic.values(),({type,name,total,recent,last})=>({type,name,total,last,minute:recent.filter(t=>t>cutoff).length}))
   return {since,registryError,network,counters,log,stations:[...stations.values()].reverse(),channels:[...channels.values()].reverse(),activity:activity.sort((a,b)=>b.total-a.total)}
  }
  return {counters,packet,snapshot,restore}

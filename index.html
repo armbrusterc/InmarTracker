@@ -534,4 +534,22 @@ body [data-health=good]{color:#71f3b5}
 body [data-health=warn]{color:#ffce86}
 body [data-health=bad]{color:#ff8585}
 body [data-health=measuring]{color:#aac4d5}
+.sort-bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:0 5px;align-items:center;flex:none;padding:1px 5px;background:#132635;color:#adc4d5;border-bottom:1px solid var(--rule)}
+body button.sort-key{display:inline-flex;align-items:center;justify-content:flex-start;gap:1px;padding:3px 2px;min-height:23px;font:600 11px/1.15 system-ui;letter-spacing:0;color:#adc4d5;border:0;background:transparent;white-space:nowrap;cursor:pointer}
+body button.sort-key[aria-pressed=true]{color:#71f3d8;background:transparent}
+body button.sort-key:hover,body button.sort-key:focus-visible{color:#fff;background:#244358}
+.bank .columns button.sort-key,.aircraft .headings button.sort-key{font-size:10px;padding:0;min-width:0}
+.bank .columns button:nth-child(n+3){justify-content:flex-end}
+.sort-key>span{font:11px monospace}
+@media(pointer:coarse){body button.sort-key{min-height:30px}}
+.drift{flex:1 0 100%;min-width:0;padding:5px 8px;background:#0a1722;color:#bed3e2;font:12px system-ui}
+.drift summary{cursor:pointer;color:#83dfd1;overflow-wrap:anywhere}
+.drift-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0}
+.drift-tools input{width:85px}
+.drift small{display:block;margin:4px 0}
+.drift svg{width:100%;height:86px;background:#07121b}
+.drift-list{overflow:auto;max-height:150px}
+.drift-list table{width:100%;text-align:right;font:11px monospace}
+.drift-list th{position:sticky;top:0;background:#172939;text-align:right}
+.drift-list td{padding:3px}
 </style><main></main><script src=/ui.js defer></script>

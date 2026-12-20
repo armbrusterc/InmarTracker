@@ -439,3 +439,5 @@ import './tests/decoder-stats.mjs'
 await import('./tests/aiming.mjs')
 await import('./tests/pluto.mjs')
 await import('./tests/health.mjs')
+await import('./tests/sorting.mjs')
+await import('./tests/drift.mjs')

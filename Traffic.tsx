@@ -1,3 +1,4 @@
+import {useSort} from './Sort'
 import {PaneTitle} from './PaneTitle'
 import {usePacketFilter} from './PacketFilter'
 import {Panel,Grip} from './Layout'
@@ -14,6 +15,8 @@ export const Traffic=React.memo(function Traffic({s,send}){
  const changing=s.switching
  const current=useRef<any>(null)
  const [protocol,choose]=useState('')
+ const calls=useSort({RX:'time',ID:'id',Source:t=>label(t.freq,s.frequencies),MHz:'rx',GES:'ges',dB:'db',Grants:'repeats'})
+ const log=useSort({RX:r=>r.p.time,Source:r=>label(r.p.freq,s.frequencies),Type:r=>r.p.kind,Tag:r=>r.p.tag,Protocol:r=>r.p.fans?.protocol,Message:r=>r.p.fans?.text||r.p.body})
  const tracks=s.air?.tracks||[],all=s.air?.packets||[],messages=sourcePackets(s.air?.messages||[],active)
  const history=sourcePackets(hideEmpty?(s.air?.contentPackets??all):all,active)
  const packets=packetRows(protocol?messages.filter(p=>p.fans.protocol===protocol):history,!protocol&&hideEmpty)
@@ -73,7 +76,7 @@ export const Traffic=React.memo(function Traffic({s,send}){
  }}/></label>}</nav>
  {message&&<p>{message}</p>}
  {!tracks.length&&<div className="event">Awaiting a voice assignment</div>}
- <div className="scroll">{tracks.map(t=>{
+ <div className="scroll">{calls.bar}{calls.rows(tracks).map(t=>{
    const inside=covered(s.hz,t.rx,s)
    const source=grantSource(t,s.frequencies)
    return <nav className="event c-track" key={t.id} style={{borderLeftColor:source.color}}>
@@ -96,7 +99,7 @@ export const Traffic=React.memo(function Traffic({s,send}){
  <button title="Keep the last 30 packets with content" aria-pressed={hideEmpty} onClick={()=>hide(!hideEmpty)}>Hide empty</button></>}
  </nav>
  {!packets.length&&<div className="event">{active?active.id.startsWith('P')?'No matching packets from '+active.id+' in recent history.':active.id+' has no packet decoder. Select a P channel for decoded packets.':protocol?s.libacars+' · No verified '+protocol+' uplinks yet':hideEmpty&&all.length?"No packets with payload":"Awaiting a complete packet"}</div>}
- <div className="scroll">{packets.map(({p,key,hasBody})=><div className="event packet" style={{"--source":grantSource(p,s.frequencies).color} as React.CSSProperties} key={key}>
+ <div className="scroll">{log.bar}{log.rows(packets).map(({p,key,hasBody})=><div className="event packet" style={{"--source":grantSource(p,s.frequencies).color} as React.CSSProperties} key={key}>
  <code title="UTC">{utc(p.time)}</code>　<b>{label(p.freq,s.frequencies)} · {p.kind} {p.tag}</b>
   {p.fans?<><strong className="fans-label">{p.fans.protocol} ↑</strong>
  <div className="body">{p.fans.text}</div>

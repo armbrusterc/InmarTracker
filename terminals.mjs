@@ -114,7 +114,12 @@ export function terminalRegistry(file){
    const where=q?" WHERE instr(lower(mes||' S'||number||' '||coalesce(vessel,'')),lower(?))>0":''
    const args=q?[q]:[]
    const offset=Number.isSafeInteger(input.offset)&&input.offset>=0?input.offset:0
-   const rows=db.prepare('SELECT * FROM terminals'+where+' ORDER BY last DESC,number LIMIT 50 OFFSET ?').all(...args,offset)
+   // Whitelist SQL expressions before ordering the entire filtered registry.
+   const columns={RX:'last',ID:'number',MES:'mes',Packets:'total',Polls:'polls',Conf:'confirmations',Assigned:'assignments',
+    Vessel:"coalesce(json_extract(vessel,'$.name'),json_extract(vessel,'$.callsign'),json_extract(vessel,'$.mmsi'),json_extract(vessel,'$.imo')) COLLATE NOCASE"}
+   const field=Object.hasOwn(columns,input.sort)?columns[input.sort]:'last'
+   const order=input.dir===1?'ASC':'DESC'
+   const rows=db.prepare('SELECT * FROM terminals'+where+' ORDER BY '+field+' '+order+' NULLS LAST,number LIMIT 50 OFFSET ?').all(...args,offset)
    return {rows:rows.map(unpack),total:db.prepare('SELECT count(*) AS n FROM terminals'+where).get(...args).n}
   }
   if(mode==='preview'||mode==='import'){

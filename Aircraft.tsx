@@ -1,3 +1,4 @@
+import {useSort} from './Sort'
 import {FlightProvider} from './FlightProvider'
 import {useEnrichment} from './useEnrichment'
 import {FlightInfo} from './FlightInfo'
@@ -9,6 +10,8 @@ import {grantSource} from './labels.mjs'
 
 const utc=time=>new Date(time).toISOString().slice(11,19)
 export function Aircraft({s,send}){
+ const aircraft=useSort({Registration:x=>x.r.reg||x.reg,Flight:x=>x.r.flight||x.flight,UTC:x=>x.r.time,Msgs:x=>x.r.count},'UTC')
+ const messages=useSort({RX:'time',Source:p=>grantSource(p,s.frequencies).name,Tag:'tag',Protocol:p=>p.fans?.protocol,Flight:'flight',Message:p=>p.fans?.text||p.body})
  const [query,search]=useState('')
  const [selected,select]=useState(null)
  const [error,report]=useState('')
@@ -54,7 +57,7 @@ export function Aircraft({s,send}){
    <FlightInfo key={selected.key} enrichment={enrichment} aircraft={selected}/>
    {error&&<div role="alert">{error} <button onClick={()=>refresh(n=>n+1)}>Retry</button></div>}
    {!error&&!selected.messages&&<div className="empty">Loading traffic…</div>}
-   {selected.messages?.map(p=>{
+   {messages.bar}{messages.rows(selected.messages||[]).map(p=>{
     const source=grantSource(p,s.frequencies)
     return <div key={p.airId} className="event packet" style={{'--source':source.color} as React.CSSProperties}>
      <code>{utc(p.time)}</code> <b>{source.name} · {p.tag} {p.fans?.protocol} {p.flight}</b>
@@ -86,9 +89,9 @@ export function Aircraft({s,send}){
  {enrichment.enabled&&<small className="enrich-status" role="status">{enrichment.checked}/{rows.length} checked · * public data · adsbDB / ADSB.lol</small>}
  <div className="scroll">
  <FlightProvider provider={s.enrichment?.provider} send={send}/>
- <div className="air-row headings"><span>Registration</span><span title="Decoded flight or * public flight / callsign">Flight</span><span>UTC</span><span>Msgs</span></div>
+ <div className="air-row headings">{['Registration','Flight','UTC','Msgs'].map(aircraft.button)}</div>
  {!matches.length&&<div className="empty">{query?'No matching aircraft':'Awaiting ACARS messages with content'}</div>}
- {matches.map(({r,reg,flight,status})=>{
+ {aircraft.rows(matches).map(({r,reg,flight,status})=>{
   return <div key={r.key}>
   <button className="air-row" onClick={()=>{report('');select(r)}}>
    <b title={!r.reg&&reg?'Public registration':''}>{r.reg||(reg?reg+'*':'—')}</b>

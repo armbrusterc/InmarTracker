@@ -3,7 +3,7 @@ import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 
 
-export function decoder(hz,m,s,offset=0){
+export function decoder(hz,m,s,offset=0,launchWorker=spawn){
   const workers=new Set()
   let error='',closed=false
   let timer
@@ -16,7 +16,8 @@ export function decoder(hz,m,s,offset=0){
     },1500)
   }
   function launch(group){
-    const child=spawn(process.platform==='win32'?'build/Release/aero.exe':'build/aero',[hz-(group[1]===10500?0:offset),...group],{env:dspEnv(s),stdio:['pipe','pipe','inherit']})
+    const child=launchWorker(process.platform==='win32'?'build/Release/aero.exe':'build/aero',[hz-(group[1]===10500?0:offset),...group],{env:dspEnv(s),stdio:['pipe','pipe','inherit']})
+    child.group=group
     workers.add(child)
     function failed(reason){
       if(closed||!workers.delete(child))return
@@ -26,7 +27,7 @@ export function decoder(hz,m,s,offset=0){
     child.on('error',e=>failed(e.code))
     child.stdin.on('error',e=>failed(e.code))
     child.on('exit',()=>failed('worker exited'))
-    createInterface({input:child.stdout}).on('line',line=>{if(!closed){
+    createInterface({input:child.stdout}).on('line',line=>{if(!closed&&workers.has(child)){
       const added=m.accept(line,Date.now(),group[1])
       if(added?.length)schedule(added)
     }})
@@ -35,6 +36,19 @@ export function decoder(hz,m,s,offset=0){
   for(const group of decoderGroups(m.channels))launch(group)
   return {
     schedule,
+    resync(next){
+      if(closed||next===offset)return
+      offset=next
+      // Keep OQPSK demodulators locked. Queued groups use the new offset
+      // when their timer fires. Ignore late output from retired processes.
+      m.resetNarrow?.()
+      for(const child of [...workers]){
+        if(child.group[1]===10500)continue
+        workers.delete(child)
+        child.kill()
+        launch(child.group)
+      }
+    },
     feed(data){
       for(const child of workers){
         if(child.stdin.writableLength>2*bytesPerSecond(s))child.failed('processing too slow')

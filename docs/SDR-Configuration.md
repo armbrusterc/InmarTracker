@@ -83,3 +83,11 @@ The header shows recent IQ delivery for every source, including RTL_TCP, XTR and
 Broadband shows the measured rate, recovery countdown, restart count and cooldown. The watchdog runs on the station even with no browser open. It keeps the same tuning and uses normal reconnect handling. After a watchdog restart, it waits at least two minutes before triggering another. Normal connection timeouts still apply. Manual RX starts and retunes reset the watchdog history.
 
 Aero shows stale previously confirmed P channels after 12 seconds without valid units. Check **Decoder diagnostics** for the age of the last unit, correction in Hz and worker errors. STD-C reports lost synchronization after 22 seconds without a new frame following a lock. An empty band or lost decoder lock alone never restarts the receiver.
+
+## Aero frequency correction
+
+While receiving, expand **Frequency drift** in Broadband or Aero decoder diagnostics. The graph shows the measured offset in teal and the correction applied to the 600 and 1,200 bps P-channel decoders in yellow. The sortable UTC history holds up to 120 readings, about ten minutes under steady conditions. A fresh RX start or retune clears the history. Automatic reconnects preserve it.
+
+**Auto** is the default. The station checks for agreement across at least three 600 bps reference carriers. When a stable offset changes by at least 120 Hz, the narrowband decoders resynchronize. Automatic adjustments are spaced at least 12 seconds apart. If references disappear, the measured value goes blank and Auto holds the last correction. The receiver and 10,500 bps decoders keep running.
+
+To override Auto, enter **MSK ppm** between −20 and +20 and select **Apply manual**. Use a positive value for peaks above their nominal frequencies. For example, a peak 1,540 Hz below nominal at a center frequency of 1,545.5 MHz calls for about −0.996 ppm. The station saves the override and continues measuring drift. Select **Auto** to resume tracking. This setting is separate from RTL_TCP hardware PPM and does not retune the radio.

@@ -1,3 +1,5 @@
+import {rfPosition} from './offset.mjs'
+import {useSort} from './Sort'
 import {PaneTitle} from './PaneTitle'
 import {PacketFilter,usePacketFilter} from './PacketFilter'
 import {Aircraft} from './Aircraft'
@@ -39,18 +41,20 @@ async function migrate(send,profile,hz){
 const Channels=React.memo(function Channels({a,s,focus,highlight}){
  const {controls}=usePacketFilter()
  const [onlyC,filter]=useState(false)
+ const pSort=useSort({ID:c=>label(c.freq,s.frequencies),MHz:'freq',bps:'rate',Valid:'count',Status:c=>c.live?'Live':c.confirmed?'Stale':'Candidate',RX:c=>c.last||null},'MHz')
+ const grants=useSort({RX:'time',Source:e=>label(e.freq,s.frequencies),Channel:e=>e.id||'T',MHz:e=>e.rx||e.freq,GES:'ges',Beam:e=>e.spot?'Spot':null})
  const rows=a?.channels??[]
  const live=rows.filter(c=>c.live)
  const events=(a?.events??[]).filter(e=>!onlyC||e.rx)
  const time=ms=>new Date(ms).toISOString().slice(11,19)
  return <>
- <Panel id="channels"><nav><Grip id="channels"/><PaneTitle id="channels"/><b>{live.length} live / {rows.length}</b>
+ <Panel id="channels"><nav><Grip id="channels"/><PaneTitle id="channels"/><b>{live.length} live / {rows.length}</b>{pSort.button('RX')}
  {a?.offset!=null&&<small title="MSK tuning correction">{a.offset>0?'+':''}{a.offset} Hz</small>}</nav>
  {a?.error&&<p>{a.error}</p>}
  <div className="bank">
- <div className="columns"><span>ID</span><span>MHz</span><span>bps</span><span>Valid</span><span>Status</span></div>
+ <div className="columns">{['ID','MHz','bps','Valid','Status'].map(pSort.button)}</div>
  {!rows.length&&<div className="empty">No P channels in band</div>}
- {rows.slice().sort((x,y)=>x.freq-y.freq).map(c=><div key={c.freq} id={'channel-'+c.freq} role="button" tabIndex={0}
+ {pSort.rows(rows).map(c=><div key={c.freq} id={'channel-'+c.freq} role="button" tabIndex={0}
  {...controls(label(c.freq,s.frequencies),c.freq)}
  onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.currentTarget.click()}}}
  title={(c.fromU?'Promoted from '+c.fromU+' · ':c.learned?'System table · ':'')+(c.last?'Last valid '+time(c.last)+' UTC':'Awaiting CRC')}
@@ -66,7 +70,7 @@ const Channels=React.memo(function Channels({a,s,focus,highlight}){
  <button aria-pressed={onlyC} onClick={()=>filter(!onlyC)}>C only</button></nav>
  <div className="scroll">
  {!events.length&&<div className="empty">No {onlyC?'C-channel ':''}assignments at this center</div>}
- {events.map((e,i)=><div className="event" style={{borderLeft:"3px solid "+grantSource(e,s.frequencies).color}} key={i} title={fmt(e.freq)+' MHz · 0x'+e.type.toString(16)}>
+ {grants.bar}{grants.rows(events).map((e,i)=><div className="event" style={{borderLeft:"3px solid "+grantSource(e,s.frequencies).color}} key={i} title={fmt(e.freq)+' MHz · 0x'+e.type.toString(16)}>
  <code>{time(e.time)}</code> <b style={{color:grantSource(e,s.frequencies).color}}>{label(e.freq,s.frequencies)}</b> · {e.rx?<><b style={{color:grantSource(e,s.frequencies).color}}>{e.id||'C'} {fmt(e.rx)}</b> · GES {e.ges}{e.spot?' · spot':''}</>:'T assignment · '+fmt(e.freq)}</div>)}
  </div></Panel>
  </>
@@ -195,6 +199,8 @@ function App(){
    }catch(e){error(String(e))}
  },[])
  const freq=i=>binHz(i,s.hz,s.rate)
+ const focused=s.aero?.channels.find(c=>c.freq===focus)
+ const guide=focused?rfPosition(focused,s.aero.offset):focus
  const manual=tracks.map(t=>{
    const f=t.freq
    const peak=s.unknown?.filter(u=>Math.abs(f-u.freq)<Math.max(2000,u.width/2+1200))
@@ -239,13 +245,13 @@ function App(){
  {['scope','fft','waterfall'].map(id=>
  <Panel key={id} id={id}><nav><Grip id={id}/><PaneTitle id={id}/>{id!=='waterfall'&&<small><span>dB ABOVE MEDIAN</span></small>}<code ref={el=>{cursors.current[id]=el}}>{cursorHint}</code></nav>
  <figure onMouseLeave={e=>{cursors.current[id].textContent=cursorHint}} onMouseMove={e=>{
-   const f=freq(bin(e)),near=s.aero?.channels.find(c=>Math.abs(c.freq-f)<=2000)
+   const f=freq(bin(e)),near=s.aero?.channels.find(c=>Math.abs(rfPosition(c,s.aero.offset)-f)<=2000)
    cursors.current[id].textContent=(near?label(near.freq,s.frequencies)+' · ':'')+fmt(f)+' MHz'
  }} onClick={e=>{if(s.status==='Receiving')edit({action:'add',freq:freq(bin(e))})}}>
  {id!=='waterfall'&&<canvas id={id==='scope'?'trace':'fft-only'} width={N} height={400}/>}<footer>{[0,1,2,3,4].map(k=><div key={k}>{fmt(freq(k*size/4))}</div>)}</footer>
  <Pips panel={id} items={items} s={s} focus={focus} highlight={highlight}/>
  {id!=='fft'&&<canvas id={id==='scope'?'fall':'waterfall-only'} width={N} height={480}/>}
- {focus&&covered(s.hz,focus,s)&&(s.air?.tracks.some(t=>t.rx===focus)||s.aero?.channels.some(c=>c.freq===focus)||items.some(t=>t.freq===focus))&&<aside className="guide" style={{left:((focus-s.hz)/s.rate+.5)*100+'%',borderColor:items.some(t=>t.freq===focus)?peakColor(items.find(t=>t.freq===focus).name):pColor(label(focus,s.frequencies))}}/>}
+ {focus&&covered(s.hz,focus,s)&&(s.air?.tracks.some(t=>t.rx===focus)||s.aero?.channels.some(c=>c.freq===focus)||items.some(t=>t.freq===focus))&&<aside className="guide" style={{left:((guide-s.hz)/s.rate+.5)*100+'%',borderColor:items.some(t=>t.freq===focus)?peakColor(items.find(t=>t.freq===focus).name):pColor(label(focus,s.frequencies))}}/>}
  {s.air?.tracks.filter(t=>covered(s.hz,t.rx,s)).map((t,i)=>{
    const source=grantSource(t,s.frequencies)
    return <aside className="c-pip" key={t.id} style={{left:((t.rx-s.hz)/s.rate+.5)*100+'%',top:18+i%7*17,color:source.color}}>
@@ -257,7 +263,7 @@ function App(){
  )}
  <Aircraft key={s.profile} s={s} send={send}/>
  <Master s={s} manual={manual} highlight={highlight}/>
- <AeroDiagnostics s={s}/>
+ <AeroDiagnostics s={s} send={send}/>
  <Channels a={s.aero} s={s} focus={focus} highlight={highlight}/>
  <Traffic key={s.profile} s={s} send={send}/>
  <Peaks s={s} items={items} send={send} remove={id=>edit({action:'remove',id})}/>

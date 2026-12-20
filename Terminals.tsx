@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {useSort} from './Sort'
 import React,{useEffect,useRef,useState} from 'react'
 import {Grip,Panel,useVisible} from './Layout'
 import {PaneTitle} from './PaneTitle'
@@ -13,6 +14,7 @@ async function request(body,signal?){
 }
 
 function Editor({entry,close,done}){
+ const previewSort=useSort({MES:'mes',Vessel:identity},'MES')
  const dialog=useRef<HTMLDialogElement>(null)
  const [busy,wait]=useState(false)
  const [error,fail]=useState('')
@@ -50,7 +52,7 @@ function Editor({entry,close,done}){
    {review&&<div role="status">
     <b>{review.added} {review.applied?'imported':'ready'}</b> · {review.unchanged} unchanged · {review.conflicts.length} conflicts skipped
     {review.conflicts.length>0&&<p>Review manually · {review.conflicts.slice(0,20).join(', ')}{review.conflicts.length>20?' …':''}</p>}
-    {review.samples.map(v=><div key={v.mes}><code>{v.mes}</code> · {identity(v)}</div>)}
+    {review.samples.length>0&&previewSort.bar}{previewSort.rows(review.samples).map(v=><div key={v.mes}><code>{v.mes}</code> · {identity(v)}</div>)}
    </div>}
    {!review?.applied&&<button className="primary" disabled={busy||!text.trim()||review?.added===0}>{review?'Import '+review.added+' mappings':'Preview import'}</button>}
   </form>:<form onSubmit={e=>{
@@ -76,6 +78,8 @@ export function Terminals({selected,select,registryError}){
  const [editor,edit]=useState(null)
  const [query,search]=useState('')
  const [offset,page]=useState(0)
+ const sort=useSort({RX:'last',ID:'number',MES:'mes',Vessel:'vessel',Packets:'total',Polls:'polls',Conf:'confirmations',Assigned:'assignments'},'RX',-1,()=>page(0))
+ const events=useSort({RX:'time',Type:'type',Name:'name',LES:'les',Frame:'frame',Bytes:'bytes',MHz:'frequency'})
  const [result,set]=useState(null)
  const [revision,refresh]=useState(0)
  const [error,report]=useState('')
@@ -85,14 +89,14 @@ export function Terminals({selected,select,registryError}){
   let timer
   async function load(){
    try{
-    const next=await request(selected?{mode:'detail',mes:selected}:{mode:'list',query,offset},controller.signal)
+    const next=await request(selected?{mode:'detail',mes:selected}:{mode:'list',query,offset,sort:sort.key,dir:sort.dir},controller.signal)
     if(!controller.signal.aborted){set(next);report('')}
    }catch(e){if(!controller.signal.aborted)report(e.message)}
    finally{if(!controller.signal.aborted)timer=setTimeout(load,4000)}
   }
   load()
   return ()=>{controller.abort();clearTimeout(timer)}
- },[selected,visible,query,offset,revision])
+ },[selected,visible,query,offset,revision,sort.key,sort.dir])
  if(!visible)return null
  const row=selected&&result?.mes===selected?result:null
  const list=!selected&&result?.rows?result:null
@@ -111,6 +115,7 @@ export function Terminals({selected,select,registryError}){
     <button disabled={offset+50>=list?.total} onClick={()=>page(offset+50)}>Next</button></>}
   </div>}
   <div className="std-scroll">
+   {!selected&&sort.bar}
    {list?.rows.length===0&&<div className="sn-empty">{query?'No matches.':'Waiting for addressed STD-C packets.'}</div>}
    {list?.rows.map(r=><button className="mes-row" key={r.mes} onClick={()=>select(r.mes)}>
     <b>S{r.number} · {r.mes}</b><span>{identity(r.vessel)}</span><small>{r.total} packets</small>
@@ -124,7 +129,7 @@ export function Terminals({selected,select,registryError}){
      <div>LES · {row.stations.join(', ')||'—'}</div>
      <div>{row.total} packets · {row.polls} polls · {row.confirmations} confirmations · {row.assignments} assignments</div>
     </div>
-    {row.events.map(e=><div className="std-entry" key={e.id}>
+    {events.bar}{events.rows(row.events).map(e=><div className="std-entry" key={e.id}>
      <time>{time(e.time)}</time><b>{e.type}</b> {e.name}
      <div><small>{e.les} · Frame {e.frame} · {e.bytes} B {e.frequency?'· '+e.frequency/1e6+' MHz':''}</small></div>
     </div>)}

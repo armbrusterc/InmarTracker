@@ -1,3 +1,4 @@
+import {useSort} from './Sort'
 import {PaneTitle} from './PaneTitle'
 import {usePacketFilter} from './PacketFilter'
 import {Panel,Grip} from './Layout'
@@ -20,13 +21,18 @@ export function Peaks({s,items,send,remove}){
  const canAnalyze=rows=>s.status==='Receiving'&&!analyzing&&rows.length>0&&rows.length<=12
  const test=rows=>send('probe?'+rows.map(t=>'freq='+t.nominal).join('&')+(rows.length===1&&!rows[0].manual?'&u='+rows[0].id:''))
  const eligible=manual.filter(t=>covered(s.hz,t.nominal,s))
+ const signalFor=t=>analysis?.results?.find(r=>r.freq===t.nominal)
+ const fields={ID:'name',MHz:'freq',dB:'db',kHz:'width',Mode:t=>signalFor(t)?.modulation,Bd:t=>signalFor(t)?.rate,Service:t=>signalFor(t)?.service}
+ const manualSort=useSort({...fields,RX:'last'},'ID')
+ const unknownSort=useSort({...fields,RX:'last'},'MHz')
  function group(title,rows){
+   const sort=rows===manual?manualSort:unknownSort
    const narrow=rows.filter(eligibleAnalysis)
    return <div className="peak-group"><nav><strong>{title} · {rows.length}</strong>
     <button disabled={!canAnalyze(narrow)} onClick={()=>analyze(narrow)}>Analyze all</button>
     {rows===manual&&eligible.length>0&&<button disabled={busy||s.status!=='Receiving'||eligible.length>12} onClick={()=>test(eligible)}>Test all</button>}</nav>
-    <div className="scroll">{rows.map(t=>{
-      const signal=analysis?.results?.find(r=>r.freq===t.nominal)
+    <div className="scroll">{sort.bar}{sort.rows(rows).map(t=>{
+      const signal=signalFor(t)
       const result=probe?.rows.find(r=>r.freq===t.nominal)
       const match=result&&Object.keys(result.counts).find(k=>result.counts[k]>=3)
       const check=!t.manual&&auto?.rows?.find(r=>r.id===t.id&&r.first===t.first)

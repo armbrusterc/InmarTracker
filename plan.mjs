@@ -115,5 +115,8 @@ export function monitor(hz,previous={},traffic,s,heard=[],changed=()=>{},table=[
   function snapshot(active,now=Date.now()){
     return {diagnostics:{...diagnostics},channels:channels.map(ch=>({...ch,live:active&&fresh.has(ch.freq)&&ch.confirmed&&now-ch.last<12000})),events:events.slice(),lastC:events.find(e=>e.rx),cTotal,tTotal}
   }
-  return {channels,accept,promote,snapshot,disconnect:()=>fresh.clear()}
+  function resetNarrow(){
+    for(const ch of channels)if(ch.rate!==10500)fresh.delete(ch.freq)
+  }
+  return {channels,accept,promote,snapshot,resetNarrow,disconnect:()=>fresh.clear()}
 }

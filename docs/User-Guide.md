@@ -50,6 +50,12 @@ Desktop screens show the spectrum beside the P channels, with independent scroll
 | CPDLC | Controller–Pilot Data Link Communications. Supported messages can appear under the packet protocol filter. |
 | FFT / MHz / MS/s | Fast Fourier transform, frequency in megahertz and complex sample rate in millions of samples per second. |
 
+## Sorting live lists
+
+Click or tap a column heading to sort, then tap again to reverse it. In a scrolling list, use the short row of headings above the entries. **RX ↓** displays newest first and **RX ↑** displays oldest first. The aircraft list uses **UTC** for the same action. For a tracker or station, RX uses the most recent observation. Entries without a recorded time stay at the bottom.
+
+Each list keeps its own order during live updates. Sorting affects only your view and preserves filters, tracker numbers and the existing history limits. Sorting the terminal registry orders all matching results before showing the first page.
+
 ## Start tracking
 
 1. Select **Start RX**. The default center is 1545.500 MHz, offset from the 1545.110 MHz reference to avoid DC. Release RX before changing gain or tuning. Closing a tab leaves reception running. Use Release RX before returning the radio to SkyDome.

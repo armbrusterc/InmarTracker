@@ -1,3 +1,4 @@
+import {useSort} from './Sort'
 import {Aim} from './Aim'
 import {profiles,centerFor} from './profiles.mjs'
 import {driveIssue,targetIssue} from './pointing.mjs'
@@ -51,6 +52,7 @@ function Form({site,save,cancel,revealed,reveal}){
 }
 
 export function Station({s,send,frames,focus,active}){
+ const fleet=useSort({Satellite:name,NORAD:'id',Azimuth:'az',Elevation:'el',Range:'range','TLE epoch · UTC':'epoch'},'Elevation',-1)
  const [aim,setAim]=useState(null)
  const {site,orbit,drive}=s
  const [editing,setEditing]=useState(!site.configured)
@@ -129,8 +131,8 @@ export function Station({s,send,frames,focus,active}){
  <nav className="meta"><label className="check"><input type="checkbox" checked={below} onChange={e=>include(e.target.checked)}/> Include below horizon</label>
  <span/>{orbit.fetched?'CelesTrak · '+date(orbit.fetched):'Local elements'}
  <button disabled={orbit.loading||Date.now()<orbit.next} title={orbit.next?'Next refresh available '+date(orbit.next):''} onClick={()=>send('orbits')}>{orbit.loading?'Updating…':'Refresh TLEs'}</button></nav>
- <div className="fleet"><table><thead><tr><th>Satellite</th><th>NORAD</th><th>Azimuth</th><th>Elevation ↓</th><th>Range</th><th>TLE epoch · UTC</th></tr></thead>
- <tbody>{(below?orbit.all:visible).map(t=><tr key={t.id} className={target?.id===t.id?'chosen':t.visible?'':'below'}>
+ <div className="fleet"><table>{fleet.head}
+ <tbody>{fleet.rows(below?orbit.all:visible).map(t=><tr key={t.id} className={target?.id===t.id?'chosen':t.visible?'':'below'}>
  <td><button disabled={!t.visible} onClick={()=>choose(t.id)}>{name(t)}</button></td><td>{t.id}</td><td>{deg(t.az)}</td>
  <td>{deg(t.el)}</td><td>{Math.round(t.range).toLocaleString()} km</td><td>{date(t.epoch).slice(0,16)}</td>
  </tr>)}</tbody></table></div>

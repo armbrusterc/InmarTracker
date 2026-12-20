@@ -14,7 +14,7 @@ import {measure} from './analysis.mjs'
 import {survey} from './discovery.mjs'
 import {diagnostic} from './probe.mjs'
 import {reconcile} from './network-table.mjs'
-import {carrierOffset} from './offset.mjs'
+import {frequencyControl,measureOffset,rfPosition} from './offset.mjs'
 import {traffic,contrast,covered} from './traffic.mjs'
 import {listen,voiceStats,feedVoice,stopVoice,available} from './audio.mjs'
 import {monitor} from './plan.mjs'
@@ -26,7 +26,7 @@ import {spawn,spawnSync} from 'node:child_process'
 import {WebSocketServer} from 'ws'
 import {browserAssets,licensePage} from './browser-assets.mjs'
 import {drivers,dspEnv,acquire,bytesPerSecond} from './receivers.mjs'
-import {tuning,defaults,fftSize} from './tuning.mjs'
+import {tuning,defaults,fftSize,parseMskPpm} from './tuning.mjs'
 import {point,stop,telemetry} from './drive.mjs'
 import {profiles,defaultId,centerFor,frequencies} from './profiles.mjs'
 import {privateIP,dataFile,readConfig,cfg,publicSite,updated,saveConfig,enabled,hasSite} from './station.mjs'
@@ -176,8 +176,8 @@ async function sharedLayouts(req,res){
   }
   res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(layouts))
 }
-let rxStats,health
-function state(){broadcast(JSON.stringify({version,rxStats,health:rx?health?.snapshot():undefined,receiverSources:receiver.sources,receiverError:receiver.error,enrichment:{provider:paid.status(),enabled:observations.autoEnrich===true,...enrichment.status(settings.profile,air.history.list())},layoutRevision:layouts.revision,autoAero:{enabled:observations.autoAero!==false,...automatic?.snapshot()},handoff:handoff.snapshot(),libacars:fans.status(),fansStats:fans.snapshot(),voiceStats:voiceStats(),catalog:bank().catalog().filter(([id])=>!heard().some(r=>r.fromU===id)),manual:bank().visible(settings),analysis:analysisKey===logKey()?analysis?.snapshot():null,unknown:scan.snapshot(),probe:probeKey===logKey()?probe?.snapshot():null,network,heard:heard(),saveError:trackerError||saveError||flightStore.error,frequencies:bank().plan(frequencies(settings.profile,heard())),homeHz,switching,site:publicSite(cfg),orbit:orbits.snapshot(),air:air.snapshot(),available,drive,status,...settings,drivers,retryAt,aero:aero?.snapshot(),active:!!rx,busy}))}
+let rxStats,health,drift,adjustPpm
+function state(){broadcast(JSON.stringify({version,rxStats,drift:rx?drift?.snapshot():undefined,health:rx?health?.snapshot():undefined,receiverSources:receiver.sources,receiverError:receiver.error,enrichment:{provider:paid.status(),enabled:observations.autoEnrich===true,...enrichment.status(settings.profile,air.history.list())},layoutRevision:layouts.revision,autoAero:{enabled:observations.autoAero!==false,...automatic?.snapshot()},handoff:handoff.snapshot(),libacars:fans.status(),fansStats:fans.snapshot(),voiceStats:voiceStats(),catalog:bank().catalog().filter(([id])=>!heard().some(r=>r.fromU===id)),manual:bank().visible(settings),analysis:analysisKey===logKey()?analysis?.snapshot():null,unknown:scan.snapshot(),probe:probeKey===logKey()?probe?.snapshot():null,network,heard:heard(),saveError:trackerError||saveError||flightStore.error,frequencies:bank().plan(frequencies(settings.profile,heard())),homeHz,switching,site:publicSite(cfg),orbit:orbits.snapshot(),air:air.snapshot(),available,drive,status,...settings,drivers,retryAt,aero:aero?.snapshot(),active:!!rx,busy}))}
 const handoff=arrival()
 let generation=0,command=0
 function cancelTune(reason){
@@ -262,6 +262,7 @@ async function saveStation(req){
   state()
 }
 async function start(){
+  drift=frequencyControl(settings.hz,settings.mskPpm)
   health=receiverHealth(bytesPerSecond(settings),1000*(settings.rxBuffer||0)/settings.rate)
   rxStats=settings.rxBuffer?{timeouts:0,retries:0,stalls:0,dropped:0}:undefined
   bank().reset()
@@ -308,11 +309,9 @@ async function stream(signal,log,meter){
     for(const key of ['frames','packets'])if(Number.isSafeInteger(priorStdc[key]))stdc.info[key]=priorStdc[key]
   }
   priorStdc=null
-  let decode=null
-  const queued=[]
-  let queuedBytes=0
-  function beginDecode(offset){
-    decode=aero=decoder(hz,log,settings,offset)
+  const control=drift
+  const decode=aero=decoder(hz,log,settings,control.offset)
+  function configureTests(offset){
     const source=settings
     automatic=automaticTests({
       settings:source,offset,notify:state,
@@ -331,22 +330,26 @@ async function stream(signal,log,meter){
         return channel
       }
     })
-    for(const chunk of queued)decode.feed(chunk)
-    queued.length=0
   }
+  configureTests(control.offset)
+  function resync(){
+    automatic?.pause()
+    if(probe?.snapshot().running)probe.stop('Frequency correction changed. Repeat test.')
+    decode.resync(control.offset)
+    configureTests(control.offset)
+    state()
+  }
+  adjustPpm=value=>{if(control.setManual(value))resync()}
   fft.stdout.on('data',data=>{
     pending=Buffer.concat([pending,data])
     while(pending.length>=frameBytes){
       if(!controller.signal.aborted){
-        if(!decode){
-          const bins=new Float32Array(Uint8Array.from(pending.subarray(0,frameBytes)).buffer)
-          beginDecode(carrierOffset(bins,settings,log.channels))
-        }
         if(status!=='Receiving'){status='Receiving';state()}
         if(++counter%6===0){
           const bins=new Float32Array(Uint8Array.from(pending.subarray(0,frameBytes)).buffer)
+          if(control.update(measureOffset(bins,settings,log.channels)))resync()
           bank().measure(bins,settings)
-          scan.measure(bins,settings,[...log.channels,...air.tracks.map(t=>({freq:t.rx,rate:8400}))])
+          scan.measure(bins,settings,[...log.channels.map(c=>({...c,freq:rfPosition(c,control.offset)})),...air.tracks.map(t=>({freq:t.rx,rate:8400}))])
           automatic?.tick()
           for(const t of air.tracks){
             t.db=covered(hz,t.rx,settings)?contrast(bins,hz,t.rx,rate):null
@@ -365,23 +368,17 @@ async function stream(signal,log,meter){
     }
   },1000)
   try{
-    aero={snapshot:()=>log.snapshot(false)}
     await acquire(cfg,settings,b=>{
       meter.feed(b.length)
       if(fft.stdin.writableLength>bytesPerSecond(settings))throw Error('DSP overloaded')
       fft.stdin.write(b)
       stdc?.feed(b)
-      if(decode)decode.feed(b)
-      else{
-        // Keep sample alignment while waiting for the first averaged FFT.
-        queued.push(b);queuedBytes+=b.length
-        if(queuedBytes>Math.min(32000000,bytesPerSecond(settings)/2))beginDecode(0)
-      }
       // Diagnostic workers can start between TCP chunks, even mid-sample.
       const aligned=iqTail.length?Buffer.concat([iqTail,b]):b
       const end=aligned.length-aligned.length%stride
       if(end){
         const samples=aligned.subarray(0,end)
+        decode.feed(samples)
         probe?.feed(samples);analysis?.feed(samples);automatic?.feed(samples)
       }
       iqTail=aligned.subarray(end)
@@ -392,6 +389,7 @@ async function stream(signal,log,meter){
     if(watchdogError)throw watchdogError
     throw failure?Error(failure):e
   }finally{
+    adjustPpm=null
     clearInterval(watchdog)
     signal.removeEventListener('abort',release)
     for(const t of air.tracks)t.db=null
@@ -533,6 +531,16 @@ function serve(address,ready){
          automatic?.pause()
          analysis=measure(settings,url.searchParams.getAll('freq').map(Number),scan.snapshot(),state,previous)
          analysisKey=logKey()
+         state()
+         break
+       }
+       case '/msk-ppm':{
+         if(switching||!adjustPpm||status!=='Receiving'||Number(url.searchParams.get('hz'))!==settings.hz||
+            url.searchParams.get('device')!==settings.device)throw Error('Receiver changed. Refresh and try again.')
+         const value=parseMskPpm(url.searchParams.get('value')??'')
+         receiver.save({...settings,mskPpm:value},homeHz,true)
+         settings.mskPpm=value
+         adjustPpm(value)
          state()
          break
        }
